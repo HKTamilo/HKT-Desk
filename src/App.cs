@@ -18,7 +18,7 @@ using Microsoft.Win32;
 using WF = System.Windows.Forms;
 
 [assembly: AssemblyTitle("HKT Desk")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
 
 namespace HKTDesk
 {
@@ -322,7 +322,7 @@ namespace HKTDesk
             t.BeginAnimation(TranslateTransform.YProperty, Widget.Curva(10, 0, 220));
         }
 
-        static string Archivo(string filtro)
+        internal static string Archivo(string filtro)
         {
             var d = new OpenFileDialog { Filter = filtro };
             return d.ShowDialog() == true ? d.FileName : null;
@@ -539,7 +539,7 @@ namespace HKTDesk
 
         UIElement PaginaWidgets()
         {
-            var p = Pagina("Widgets", "Viven sobre el escritorio, detrás de tus ventanas. Arrástralos para moverlos; con clic derecho cambias el tamaño o los quitas.");
+            var p = Pagina("Widgets", "Viven sobre el escritorio, detrás de tus ventanas. Arrástralos y se acomodan solos en el espacio libre más cercano; con clic derecho cambias el tamaño o los quitas.");
             var w = new WrapPanel { Margin = new Thickness(0, 0, 0, 14) };
             foreach (var t in Widget.Tipos)
             {
@@ -566,6 +566,22 @@ namespace HKTDesk
             FilaColor(p, "Color del texto", a.WidgetTexto, false, c => { a.WidgetTexto = c; Widget.Repintar(); Datos.Guardar(); });
             Fila(p, "Opacidad del fondo", null, Deslizador(0, 100, a.WidgetOpacidad, " %", v => { a.WidgetOpacidad = v; Widget.Repintar(); Datos.Guardar(); }));
             Fila(p, "Fijar en su lugar", "Evita moverlos sin querer.", Interruptor(a.WidgetFijos, v => { a.WidgetFijos = v; Datos.Guardar(); }));
+            var musica = Widget.Abiertos.FirstOrDefault(x => x.Conf.Tipo == "Música");
+            if (musica != null)
+            {
+                string d = musica.Conf.Dato;
+                bool propia = !string.IsNullOrEmpty(d) && d != "caratula";
+                var s = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                var elegir = Boton(propia ? "Cambiar imagen…" : "Elegir imagen…", musica.ElegirFondoMusica);
+                elegir.Margin = new Thickness(0, 0, 6, 0);
+                s.Children.Add(elegir);
+                var otras = Lista(new[] { "Sin imagen", "Carátula", "Imagen propia" }, propia ? 2 : d == "caratula" ? 1 : 0,
+                    i => { if (i == 2) { musica.ElegirFondoMusica(); Ir(6); } else musica.CambiarFondoMusica(i == 1 ? "caratula" : null); });
+                otras.Width = 140;
+                System.Windows.Automation.AutomationProperties.SetName(otras, "Tipo de fondo de la música");
+                s.Children.Add(otras);
+                Fila(p, "Fondo de la música", "Una imagen tuya o la carátula desenfocada.", s);
+            }
             foreach (var x in Widget.Abiertos.ToList())
             {
                 var uno = x;

@@ -53,25 +53,42 @@ namespace HKTDesk
             FontFamily = new FontFamily("Segoe UI Variable Display, Segoe UI");
             Left = c.X; Top = c.Y;
             Content = marco;
-            marco.Child = Crear();
+            var dentro = (FrameworkElement)Crear();
+            if (c.Tipo != "Foto" && c.Tipo != "Notas") dentro.VerticalAlignment = VerticalAlignment.Center;
+            var capas = new Grid();
+            if (c.Tipo == "Música")
+            {
+                // Cubre también el relleno del marco.
+                var p = marco.Padding;
+                imagen.Margin = velo.Margin = new Thickness(-p.Left, -p.Top, -p.Right, -p.Bottom);
+                capas.Children.Add(imagen); capas.Children.Add(velo);
+            }
+            capas.Children.Add(dentro);
+            marco.Child = capas;
+            FondoMusica();
             Estilo();
             ContextMenu = Menu();
             MouseLeftButtonDown += delegate
             {
                 if (Datos.A.WidgetFijos || Mouse.LeftButton != MouseButtonState.Pressed) return;
-                DragMove();
-                Conf.X = Left; Conf.Y = Top;
-                Datos.Guardar();
+                Arrastrar();
             };
+            LocationChanged += delegate { if (guia != null) Guiar(); };
             guardar.Tick += delegate { guardar.Stop(); Datos.Guardar(); };
             reloj.Tick += delegate { tic(); };
             if (tic != null) { tic(); reloj.Start(); }
             Closed += delegate { reloj.Stop(); quieto.Stop(); if (guardar.IsEnabled) { guardar.Stop(); Datos.Guardar(); } };
-            Loaded += delegate { TraerAPantalla(); Aparecer(); };
+            Loaded += delegate { Ajustar(); Encajar(false); Aparecer(); };
             // DWM ignora el recorte de las esquinas si la ventana aun no se ve o esta cambiando de medida.
             quieto.Tick += delegate { quieto.Stop(); Desenfocar(); };
             ContentRendered += delegate { Reposar(); };
-            SizeChanged += delegate { Reposar(); };
+            SizeChanged += delegate
+            {
+                Reposar();
+                // Cambió la escala o el contenido: vuelve a ocupar casillas completas.
+                if (!IsLoaded || Math.Abs(ActualWidth - medida.Width) < 1.5 && Math.Abs(ActualHeight - medida.Height) < 1.5) return;
+                Ajustar(); Encajar(false);
+            };
         }
 
         // ---------- animaciones ----------
@@ -114,13 +131,116 @@ namespace HKTDesk
             return b;
         }
 
-        // Si se desconectó un monitor, el widget no puede quedar fuera de vista.
-        void TraerAPantalla()
+        // ---------- espacios ----------
+        Size medida;
+        Rect? casilla;
+        Guia guia;
+
+        /// Estira el widget hasta completar casillas, para que todos queden alineados.
+        public Size Ajustar()
         {
-            double x0 = SystemParameters.VirtualScreenLeft, y0 = SystemParameters.VirtualScreenTop;
-            double x1 = x0 + SystemParameters.VirtualScreenWidth, y1 = y0 + SystemParameters.VirtualScreenHeight;
-            Left = Math.Max(x0, Math.Min(Left, x1 - ActualWidth));
-            Top = Math.Max(y0, Math.Min(Top, y1 - ActualHeight));
+            marco.MinWidth = marco.MinHeight = 0;
+            marco.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            medida = Rejilla.Completar(marco.DesiredSize);
+            marco.MinWidth = medida.Width / Conf.Escala; marco.MinHeight = medida.Height / Conf.Escala;
+            return medida;
+        }
+
+        List<Rect> Ocupados() { return Abiertos.Where(o => o != this && o.casilla != null).Select(o => o.casilla.Value).ToList(); }
+
+        /// Lleva el widget al espacio libre más cercano a donde está.
+        public void Encajar(bool suave)
+        {
+            Ir(Rejilla.Cercano(new Rect(new Point(Left, Top), medida), Ocupados()), suave);
+        }
+
+        void Ir(Rect? r, bool suave)
+        {
+            if (r == null) return; // no queda ningún espacio: se queda donde está
+            casilla = r;
+            double x = Left, y = Top;
+            Left = r.Value.X; Top = r.Value.Y;
+            if (!suave || !Animar) return;
+            var ax = Curva(x, Left, 180); ax.FillBehavior = FillBehavior.Stop; BeginAnimation(LeftProperty, ax);
+            var ay = Curva(y, Top, 180); ay.FillBehavior = FillBehavior.Stop; BeginAnimation(TopProperty, ay);
+        }
+
+        void Arrastrar()
+        {
+            BeginAnimation(LeftProperty, null); BeginAnimation(TopProperty, null);
+            guia = new Guia();
+            Guiar();
+            try { DragMove(); }
+            finally { guia.Close(); guia = null; }
+            Encajar(true);
+            Conf.X = casilla == null ? Left : casilla.Value.X; Conf.Y = casilla == null ? Top : casilla.Value.Y;
+            Datos.Guardar();
+        }
+
+        void Guiar()
+        {
+            var r = Rejilla.Cercano(new Rect(new Point(Left, Top), medida), Ocupados());
+            if (r == null) return;
+            guia.Poner(r.Value);
+            // Con un simple clic no aparece.
+            if (!guia.IsVisible && casilla != null && (new Point(Left, Top) - casilla.Value.TopLeft).Length > 6) guia.Show();
+        }
+
+        // ---------- fondo del widget de música ----------
+        readonly Border imagen = new Border(), velo = new Border();
+        BitmapSource caratula;
+
+        /// Conf.Dato guarda el fondo: vacío, "caratula" o la ruta de una imagen.
+        void FondoMusica()
+        {
+            if (Conf.Tipo != "Música") return;
+            BitmapSource b = null;
+            try
+            {
+                if (Conf.Dato == "caratula") b = caratula == null ? null : Desenfocada(caratula);
+                else if (!string.IsNullOrEmpty(Conf.Dato)) b = Imagen(Conf.Dato);
+            }
+            catch (Exception) { } // la imagen se movió o no se puede leer: queda el color
+            imagen.Background = b == null ? null : new ImageBrush(b) { Stretch = Stretch.UniformToFill };
+            velo.Visibility = b == null ? Visibility.Collapsed : Visibility.Visible;
+            if (b != null && Animar) imagen.BeginAnimation(OpacityProperty, Curva(0, 1, 400));
+        }
+
+        public void CambiarFondoMusica(string dato)
+        {
+            Conf.Dato = dato;
+            FondoMusica();
+            Datos.Guardar();
+            if (Cambio != null) Cambio();
+        }
+
+        public void ElegirFondoMusica()
+        {
+            string f = Principal.Archivo("Imágenes|*.jpg;*.jpeg;*.png;*.bmp");
+            if (f != null) CambiarFondoMusica(f);
+        }
+
+        static BitmapImage Imagen(string ruta)
+        {
+            var b = new BitmapImage();
+            b.BeginInit(); b.CacheOption = BitmapCacheOption.OnLoad; b.DecodePixelWidth = 900; b.UriSource = new Uri(ruta); b.EndInit();
+            b.Freeze();
+            return b;
+        }
+
+        /// Se desenfoca una sola vez, en pequeño: mucho más liviano que un efecto en vivo.
+        static BitmapSource Desenfocada(BitmapSource b)
+        {
+            const int w = 240, h = 120, m = 40;
+            var i = new Image { Source = b, Stretch = Stretch.UniformToFill, Width = w + 2 * m, Height = h + 2 * m, Effect = new System.Windows.Media.Effects.BlurEffect { Radius = 28 } };
+            var c = new Canvas { Width = w, Height = h, ClipToBounds = true };
+            Canvas.SetLeft(i, -m); Canvas.SetTop(i, -m);
+            c.Children.Add(i);
+            c.Measure(new Size(w, h)); c.Arrange(new Rect(0, 0, w, h));
+            var r = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+            r.Render(c);
+            r.Freeze();
+            return r;
         }
 
         protected override void OnSourceInitialized(EventArgs e)
@@ -128,11 +248,11 @@ namespace HKTDesk
             base.OnSourceInitialized(e);
             IntPtr h = new WindowInteropHelper(this).Handle;
             SetWindowLong(h, -20, GetWindowLong(h, -20) | 0x80); // fuera de Alt+Tab
-            HwndSource.FromHwnd(h).AddHook(Proc);
+            HwndSource.FromHwnd(h).AddHook(AlFondo);
         }
 
         // Siempre detrás de las demás ventanas, sobre el escritorio.
-        IntPtr Proc(IntPtr h, int m, IntPtr w, IntPtr l, ref bool listo)
+        public static IntPtr AlFondo(IntPtr h, int m, IntPtr w, IntPtr l, ref bool listo)
         {
             if (m == 0x46)
             {
@@ -156,6 +276,9 @@ namespace HKTDesk
             marco.LayoutTransform = new ScaleTransform(Conf.Escala, Conf.Escala);
             bool vidrio = Datos.A.Vidrio;
             marco.CornerRadius = new CornerRadius(vidrio ? HKTDesk.Vidrio.Radio / Conf.Escala : 16);
+            // El velo usa el color de fondo elegido, para que el texto se lea sobre cualquier imagen.
+            imagen.CornerRadius = velo.CornerRadius = marco.CornerRadius;
+            var v = f; v.A = 0x8C; velo.Background = new SolidColorBrush(v);
             marco.BorderThickness = new Thickness(vidrio ? 1 : 0);
             marco.BorderBrush = vidrio ? HKTDesk.Vidrio.Borde() : null;
             if (vidrio)
@@ -191,6 +314,19 @@ namespace HKTDesk
                 double e = t.E;
                 i.Click += delegate { Conf.Escala = e; Estilo(); Datos.Guardar(); };
                 m.Items.Add(i);
+            }
+            if (Conf.Tipo == "Música")
+            {
+                m.Items.Add(new Separator());
+                var opciones = new[] { new { N = "Sin imagen de fondo", F = new Action(() => CambiarFondoMusica(null)) },
+                    new { N = "Carátula de fondo", F = new Action(() => CambiarFondoMusica("caratula")) }, new { N = "Elegir imagen de fondo…", F = new Action(ElegirFondoMusica) } };
+                foreach (var o in opciones)
+                {
+                    var i = new MenuItem { Header = o.N };
+                    var f = o.F;
+                    i.Click += delegate { f(); };
+                    m.Items.Add(i);
+                }
             }
             m.Items.Add(new Separator());
             var q = new MenuItem { Header = "Quitar widget" };
@@ -322,7 +458,8 @@ namespace HKTDesk
                         primera = false;
                         titulo.Text = m.HaySesion ? (string.IsNullOrEmpty(m.Titulo) ? "Sin título" : m.Titulo) : "Nada sonando";
                         artista.Text = m.HaySesion ? m.Artista : "Pon música en Spotify o YouTube";
-                        arte.Imagen = m.Caratula;
+                        arte.Imagen = caratula = m.Caratula;
+                        if (Conf.Dato == "caratula") FondoMusica();
                         // Los anillos toman el color de la carátula; sin ella, el del texto.
                         if (m.Caratula != null) arte.Pincel = new SolidColorBrush(Musica.Dominante(m.Caratula));
                         else arte.SetBinding(Vivo.PincelProperty, new System.Windows.Data.Binding("Foreground") { Source = this });
@@ -473,10 +610,10 @@ namespace HKTDesk
             marco.Padding = new Thickness(6);
             try
             {
-                var b = new BitmapImage();
-                b.BeginInit(); b.CacheOption = BitmapCacheOption.OnLoad; b.DecodePixelWidth = 900; b.UriSource = new Uri(Conf.Dato); b.EndInit();
-                double w = 300, h = w * b.PixelHeight / b.PixelWidth;
-                return new Border { Width = w, Height = h, CornerRadius = new CornerRadius(11), Background = new ImageBrush(b) { Stretch = Stretch.UniformToFill } };
+                var b = Imagen(Conf.Dato);
+                // Tres casillas de ancho; el alto es el que mejor calza con la foto, que rellena el marco.
+                double w = 280, h = Math.Max(1, Math.Round((w * b.PixelHeight / b.PixelWidth + 26) / 102)) * 102 - 26;
+                return new Border { MinWidth = w, MinHeight = h, CornerRadius = new CornerRadius(11), Background = new ImageBrush(b) { Stretch = Stretch.UniformToFill } };
             }
             catch (Exception)
             {
@@ -503,19 +640,11 @@ namespace HKTDesk
             if (Cambio != null) Cambio();
         }
 
-        /// Primer lugar libre del monitor principal, por columnas desde la derecha.
         void Acomodar()
         {
-            UpdateLayout();
-            var z = SystemParameters.WorkArea;
-            double w = ActualWidth, h = ActualHeight, m = 16;
-            var otros = Abiertos.Where(o => o != this).Select(o => new Rect(o.Left - m, o.Top - m, o.ActualWidth + 2 * m, o.ActualHeight + 2 * m)).ToList();
-            var lugar = new Point(z.Right - w - m, z.Top + m);
-            for (double x = lugar.X; x >= z.Left; x -= 20)
-                for (double y = z.Top + m; y + h <= z.Bottom - m; y += 20)
-                    if (!otros.Any(o => o.IntersectsWith(new Rect(x, y, w, h)))) { lugar = new Point(x, y); goto listo; }
-        listo:
-            Left = Conf.X = lugar.X; Top = Conf.Y = lugar.Y;
+            Ajustar();
+            Ir(Rejilla.Primero(medida, Ocupados()), false);
+            Conf.X = Left; Conf.Y = Top;
         }
 
         /// Cierra los abiertos sin borrarlos de los ajustes y abre los del perfil recién cargado.

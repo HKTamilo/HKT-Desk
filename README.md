@@ -38,6 +38,8 @@ Con **Liquid Glass** sumas vidrio con desenfoque y brillo a la barra y los widge
 
 La carátula es una pelota que **late con los golpes de bajo**, y una onda sigue el sonido. Muestra lo que suena en los programas que comparten su música con Windows, como Spotify o YouTube en el navegador, y trae anterior, pausa y siguiente.
 
+De fondo puedes ponerle una imagen tuya o la misma carátula desenfocada.
+
 El audio se analiza en memoria. No se graba ni se envía.
 
 ## Widgets
@@ -46,7 +48,7 @@ El audio se analiza en memoria. No se graba ni se envía.
 <img src="docs/escritorio.png" alt="Widgets de reloj, sistema, música, notas y calendario" width="100%">
 </div>
 
-Reloj, calendario, música, sistema, notas, repositorios de GitHub y foto. Viven sobre el escritorio, detrás de tus ventanas. Arrástralos para moverlos y usa el clic derecho para cambiar su tamaño.
+Reloj, calendario, música, sistema, notas, repositorios de GitHub y foto. Viven sobre el escritorio, detrás de tus ventanas. Arrástralos y se acomodan solos en espacios fijos, siempre alineados y sin quedar uno encima de otro. Con el clic derecho cambias su tamaño.
 
 ## Barra de tareas
 
