@@ -1,0 +1,79 @@
+using System;
+using System.ComponentModel;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Threading;
+
+namespace HKTDesk
+{
+    /// Carga HKTDeskBarra.dll en Explorer y le manda la apariencia de la barra de tareas.
+    public static class Barra
+    {
+        public static string Clase = "HKTDeskBarraWnd1";
+        static readonly Guid Clsid = new Guid("6F0B7C52-3C1B-4B0E-9A57-2D1E5A6C9E41");
+        const int NoEncontrado = unchecked((int)0x80070490);
+
+        [DllImport("Windows.UI.Xaml.dll", CharSet = CharSet.Unicode)]
+        static extern int InitializeXamlDiagnosticsEx(string conexion, uint pid, string diag, string dll, Guid clsid, string datos);
+        [DllImport("user32", CharSet = CharSet.Unicode)]
+        static extern IntPtr FindWindowEx(IntPtr padre, IntPtr tras, string clase, string titulo);
+        [DllImport("user32")]
+        static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+        [DllImport("user32", SetLastError = true)]
+        static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, ref CopyData l, uint flags, uint ms, out IntPtr r);
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct CopyData { public IntPtr Id; public int Bytes; public IntPtr Datos; }
+
+        static IntPtr Ventana()
+        {
+            return FindWindowEx(new IntPtr(-3), IntPtr.Zero, Clase, null);
+        }
+
+        static void Conectar(string dll)
+        {
+            if (!File.Exists(dll)) throw new FileNotFoundException("Falta HKTDeskBarra1.dll junto al programa.", dll);
+            IntPtr barra = FindWindowEx(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", null);
+            if (barra == IntPtr.Zero) throw new InvalidOperationException("No encuentro la barra de tareas.");
+            uint pid;
+            GetWindowThreadProcessId(barra, out pid);
+            int hr = NoEncontrado;
+            for (int i = 1; i <= 200 && hr == NoEncontrado; i++)
+                hr = InitializeXamlDiagnosticsEx("VisualDiagConnection" + i, pid, null, dll, Clsid, null);
+            if (hr < 0) throw new Win32Exception(hr, "Explorer rechazó el módulo de la barra (0x" + hr.ToString("X8") + ").");
+        }
+
+        /// Devuelve cuántas barras cambiaron (una por monitor).
+        public static int Aplicar(string dll, string modo, string argb, bool linea, int radio, int margen)
+        {
+            IntPtr v = Ventana();
+            if (v == IntPtr.Zero)
+            {
+                Conectar(dll);
+                for (int i = 0; i < 50 && (v = Ventana()) == IntPtr.Zero; i++) Thread.Sleep(100);
+                if (v == IntPtr.Zero)
+                    throw new InvalidOperationException("El módulo no encontró el fondo de la barra. Puede que esta versión de Windows la dibuje de otra forma.");
+                Thread.Sleep(400); // deja que termine de recorrer el árbol visual
+            }
+            string t = string.Join("|", modo, argb, linea ? "1" : "0", radio.ToString(), margen.ToString()) + "\0";
+            var cd = new CopyData { Id = new IntPtr(0x4C5A), Bytes = t.Length * 2, Datos = Marshal.StringToHGlobalUni(t) };
+            try
+            {
+                IntPtr r;
+                if (SendMessageTimeout(v, 0x4A, IntPtr.Zero, ref cd, 2, 4000, out r) == IntPtr.Zero)
+                    throw new TimeoutException("Explorer no respondió a tiempo.");
+                long n = r.ToInt64();
+                if (n < 0) throw new Win32Exception((int)n, "Windows rechazó ese estilo (0x" + ((int)n).ToString("X8") + ").");
+                if (n == 0) throw new InvalidOperationException("No había ninguna barra que cambiar.");
+                return (int)n;
+            }
+            finally { Marshal.FreeHGlobal(cd.Datos); }
+        }
+
+        /// Solo toca la barra si el módulo ya está cargado.
+        public static void Normal(string dll)
+        {
+            if (Ventana() != IntPtr.Zero) Aplicar(dll, "normal", "00000000", true, 0, 0);
+        }
+    }
+}

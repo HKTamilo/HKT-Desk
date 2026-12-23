@@ -1,0 +1,9 @@
+@echo off
+rem Compila HKTDesk.exe con el compilador de C# que ya trae Windows, y la DLL con Build Tools 2022.
+rem Uso: compilar.cmd [/exe]   (/exe omite la DLL, que Explorer bloquea mientras esta en uso)
+setlocal
+cd /d "%~dp0"
+if not exist HKTDesk mkdir HKTDesk
+if /i not "%~1"=="/exe" call src\compilar-dll.cmd || exit /b 1
+set F=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319
+"%F%\csc.exe" /nologo /codepage:65001 /target:winexe /platform:x64 /optimize /out:HKTDesk\HKTDesk.exe /r:"%F%\WPF\PresentationCore.dll" /r:"%F%\WPF\PresentationFramework.dll" /r:"%F%\WPF\WindowsBase.dll" /r:System.Xaml.dll /r:System.Web.Extensions.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:Microsoft.CSharp.dll /r:System.Core.dll src\App.cs src\Motor.cs src\Barra.cs src\Widgets.cs src\Vidrio.cs src\Perfiles.cs
