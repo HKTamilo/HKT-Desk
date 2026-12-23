@@ -9,7 +9,12 @@ namespace HKTDesk
     /// Carga HKTDeskBarra.dll en Explorer y le manda la apariencia de la barra de tareas.
     public static class Barra
     {
-        public static string Clase = "HKTDeskBarraWnd1";
+        public static string Clase = "HKTDeskBarraWnd2";
+        /// Módulos de versiones anteriores, que siguen cargados hasta que Explorer se reinicie.
+        static readonly string[] Anteriores = { "HKTDeskBarraWnd1" };
+
+        /// Los iconos se elevan al pasar el mouse.
+        public static bool Iconos;
         static readonly Guid Clsid = new Guid("6F0B7C52-3C1B-4B0E-9A57-2D1E5A6C9E41");
         const int NoEncontrado = unchecked((int)0x80070490);
 
@@ -32,7 +37,7 @@ namespace HKTDesk
 
         static void Conectar(string dll)
         {
-            if (!File.Exists(dll)) throw new FileNotFoundException("Falta HKTDeskBarra1.dll junto al programa.", dll);
+            if (!File.Exists(dll)) throw new FileNotFoundException("Falta HKTDeskBarra2.dll junto al programa.", dll);
             IntPtr barra = FindWindowEx(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", null);
             if (barra == IntPtr.Zero) throw new InvalidOperationException("No encuentro la barra de tareas.");
             uint pid;
@@ -49,26 +54,40 @@ namespace HKTDesk
             IntPtr v = Ventana();
             if (v == IntPtr.Zero)
             {
+                foreach (var c in Anteriores) Apagar(c);
                 Conectar(dll);
                 for (int i = 0; i < 50 && (v = Ventana()) == IntPtr.Zero; i++) Thread.Sleep(100);
                 if (v == IntPtr.Zero)
                     throw new InvalidOperationException("El módulo no encontró el fondo de la barra. Puede que esta versión de Windows la dibuje de otra forma.");
                 Thread.Sleep(400); // deja que termine de recorrer el árbol visual
             }
-            string t = string.Join("|", modo, argb, linea ? "1" : "0", radio.ToString(), margen.ToString()) + "\0";
+            long n = Mandar(v, string.Join("|", modo, argb, linea ? "1" : "0", radio.ToString(), margen.ToString(), Iconos ? "1" : "0"));
+            if (n < 0) throw new Win32Exception((int)n, "Windows rechazó ese estilo (0x" + ((int)n).ToString("X8") + ").");
+            if (n == 0) throw new InvalidOperationException("No había ninguna barra que cambiar.");
+            modoPrevio = modo; argbPrevio = argb; radioPrevio = radio; margenPrevio = margen;
+            return (int)n;
+        }
+
+        static long Mandar(IntPtr v, string t)
+        {
+            t += "\0";
             var cd = new CopyData { Id = new IntPtr(0x4C5A), Bytes = t.Length * 2, Datos = Marshal.StringToHGlobalUni(t) };
             try
             {
                 IntPtr r;
                 if (SendMessageTimeout(v, 0x4A, IntPtr.Zero, ref cd, 2, 4000, out r) == IntPtr.Zero)
                     throw new TimeoutException("Explorer no respondió a tiempo.");
-                long n = r.ToInt64();
-                if (n < 0) throw new Win32Exception((int)n, "Windows rechazó ese estilo (0x" + ((int)n).ToString("X8") + ").");
-                if (n == 0) throw new InvalidOperationException("No había ninguna barra que cambiar.");
-                modoPrevio = modo; argbPrevio = argb; radioPrevio = radio; margenPrevio = margen;
-                return (int)n;
+                return r.ToInt64();
             }
             finally { Marshal.FreeHGlobal(cd.Datos); }
+        }
+
+        /// Un módulo anterior devuelve la barra a su estado para que no compita con el nuevo.
+        static void Apagar(string clase)
+        {
+            IntPtr v = FindWindowEx(new IntPtr(-3), IntPtr.Zero, clase, null);
+            if (v == IntPtr.Zero) return;
+            try { Mandar(v, "normal|00000000|1|0|0"); } catch (TimeoutException) { }
         }
 
         static string modoPrevio, argbPrevio;
@@ -103,6 +122,7 @@ namespace HKTDesk
         /// Solo toca la barra si el módulo ya está cargado.
         public static void Normal(string dll)
         {
+            Iconos = false;
             if (Ventana() != IntPtr.Zero) Aplicar(dll, "normal", "00000000", true, 0, 0);
         }
     }

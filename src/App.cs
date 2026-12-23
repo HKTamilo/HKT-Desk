@@ -18,7 +18,7 @@ using Microsoft.Win32;
 using WF = System.Windows.Forms;
 
 [assembly: AssemblyTitle("HKT Desk")]
-[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
 
 namespace HKTDesk
 {
@@ -135,6 +135,7 @@ namespace HKTDesk
             if (a.VentanasActivas) Ventanas.Aplicar();
             VidrioBarra.Actualizar();
             Widget.AbrirGuardados();
+            Escritorio.Activar(a.EscritorioEleva);
             for (int i = 0; i < Perfiles.Maximo; i++) RegisterHotKey(h, 100 + i, 0x4003, (uint)('1' + i)); // Ctrl+Alt+1 a 9
             horario.Tick += delegate { RevisarHorario(); };
             horario.Start();
@@ -155,6 +156,7 @@ namespace HKTDesk
             Datos.Guardar();
             Ventanas.Soltar();
             VidrioBarra.Cerrar();
+            Escritorio.Activar(false);
             foreach (var w in Widget.Abiertos.ToList()) w.Close();
             bandeja.Dispose();
             Application.Current.Shutdown();
@@ -333,12 +335,14 @@ namespace HKTDesk
 
         void AplicarBarra(bool suave)
         {
-            a.BarraActiva = a.Vidrio || a.BarraModo != "normal" || !a.BarraLinea || a.BarraRadio > 0 || a.BarraMargen > 0;
+            a.BarraActiva = a.Vidrio || a.IconosElevan || a.BarraModo != "normal" || !a.BarraLinea || a.BarraRadio > 0 || a.BarraMargen > 0;
             Datos.Guardar();
             string argb = (a.BarraOpacidad * 255 / 100).ToString("X2") + a.BarraColor, modo = a.Vidrio ? "vidrio" : a.BarraModo;
             bool linea = a.BarraLinea; int radio = a.Vidrio ? Math.Min(a.BarraRadio, Vidrio.Radio) : a.BarraRadio, margen = a.BarraMargen;
+            bool iconos = a.IconosElevan;
             Hacer("barra", () =>
             {
+                Barra.Iconos = iconos;
                 int n = suave && Widget.Animar ? Barra.Transicion(Datos.Dll, modo, argb, linea, radio, margen) : Barra.Aplicar(Datos.Dll, modo, argb, linea, radio, margen);
                 return "Barra de tareas actualizada en " + n + (n == 1 ? " monitor" : " monitores");
             });
@@ -428,6 +432,7 @@ namespace HKTDesk
             Fila(p, "Línea superior", null, Interruptor(a.BarraLinea, v => { a.BarraLinea = v; AplicarBarra(); }));
             Fila(p, "Esquinas redondeadas", a.Vidrio ? "Con Liquid Glass llegan hasta 8 px." : null, Deslizador(0, 24, a.BarraRadio, " px", v => { a.BarraRadio = v; AplicarBarra(); }));
             Fila(p, "Margen a los lados", "Con esquinas redondeadas, la barra parece flotar.", Deslizador(0, 600, a.BarraMargen, " px", v => { a.BarraMargen = v; AplicarBarra(); }));
+            Fila(p, "Iconos que se elevan", "Suben y crecen un poco al pasar el mouse.", Interruptor(a.IconosElevan, v => { a.IconosElevan = v; AplicarBarra(); }));
             Fila(p, "Posición de los iconos", null, Lista(new[] { "Izquierda", "Centro" }, Reg.Entero(Reg.Avanzado, "TaskbarAl", 1),
                 i => Hacer("al", () => { Sistema.OpcionBarra(Reg.Avanzado, "TaskbarAl", i); return "Posición cambiada"; })));
             int b = Reg.Entero(Reg.Busqueda, "SearchboxTaskbarMode", 2);
@@ -480,6 +485,7 @@ namespace HKTDesk
             int tam = 48; bool vis = true;
             try { tam = Iconos.Tamaño; vis = Iconos.Visibles; } catch (Exception e) { Aviso("No pude leer el escritorio: " + e.Message, true); }
             Fila(p, "Mostrar iconos del escritorio", null, Interruptor(vis, v => Hacer("vis", () => { Iconos.Mostrar(v); return v ? "Iconos visibles" : "Iconos ocultos"; })));
+            Fila(p, "Elevar al pasar el mouse", "Los iconos del escritorio crecen y se levantan un poco. Funciona mientras HKT Desk esté abierto.", Interruptor(a.EscritorioEleva, v => { a.EscritorioEleva = v; Datos.Guardar(); Escritorio.Activar(v); Aviso(v ? "Los iconos del escritorio se elevan" : "Iconos del escritorio sin animación", false); }));
             Fila(p, "Tamaño en el escritorio", null, Deslizador(24, 192, Math.Max(24, Math.Min(192, tam)), " px", v => Hacer("tam", () => { Iconos.CambiarTamaño(v); return "Iconos de " + v + " px"; })));
             Fila(p, "Otra carpeta", "Cualquier carpeta del equipo.", Boton("Elegir carpeta…", () =>
             {
@@ -539,7 +545,7 @@ namespace HKTDesk
 
         UIElement PaginaWidgets()
         {
-            var p = Pagina("Widgets", "Viven sobre el escritorio, detrás de tus ventanas. Arrástralos y se acomodan solos en el espacio libre más cercano; con clic derecho cambias el tamaño o los quitas.");
+            var p = Pagina("Widgets", "Viven sobre el escritorio, detrás de tus ventanas. Arrástralos y se acomodan solos en el espacio libre más cercano; tira de la esquina de abajo a la derecha para agrandarlos o achicarlos. Con clic derecho los quitas.");
             var w = new WrapPanel { Margin = new Thickness(0, 0, 0, 14) };
             foreach (var t in Widget.Tipos)
             {
@@ -565,7 +571,7 @@ namespace HKTDesk
             FilaColor(p, "Color de fondo", a.WidgetFondo, false, c => { a.WidgetFondo = c; Widget.Repintar(); Datos.Guardar(); });
             FilaColor(p, "Color del texto", a.WidgetTexto, false, c => { a.WidgetTexto = c; Widget.Repintar(); Datos.Guardar(); });
             Fila(p, "Opacidad del fondo", null, Deslizador(0, 100, a.WidgetOpacidad, " %", v => { a.WidgetOpacidad = v; Widget.Repintar(); Datos.Guardar(); }));
-            Fila(p, "Fijar en su lugar", "Evita moverlos sin querer.", Interruptor(a.WidgetFijos, v => { a.WidgetFijos = v; Datos.Guardar(); }));
+            Fila(p, "Fijar en su lugar", "Evita moverlos o cambiar su tamaño sin querer.", Interruptor(a.WidgetFijos, v => { a.WidgetFijos = v; Datos.Guardar(); }));
             var musica = Widget.Abiertos.FirstOrDefault(x => x.Conf.Tipo == "Música");
             if (musica != null)
             {
@@ -621,6 +627,7 @@ namespace HKTDesk
             Ventanas.Aplicar();
             VidrioBarra.Actualizar();
             Widget.Recargar();
+            Escritorio.Activar(a.EscritorioEleva);
             Hacer("perfil", () => { Perfiles.AplicarSistema(p); return "Perfil " + p.Nombre + " aplicado"; });
             RevisarHorario();
             Ir(menu.SelectedIndex);
@@ -663,11 +670,12 @@ namespace HKTDesk
         {
             if (MessageBox.Show(this, "Se deshacen todos los cambios hechos con HKT Desk y se quitan los widgets. Tus notas y perfiles se conservan.", "Restaurar Windows", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
             Widget.QuitarTodos();
+            a.EscritorioEleva = false; Escritorio.Activar(false);
             a.VentanasActivas = false; Ventanas.Aplicar();
             a.VentanaTitulo = a.VentanaTexto = a.VentanaBorde = ""; a.VentanaEsquinas = 0;
             a.TemaAuto = false; deDia = null;
             a.Vidrio = false; VidrioBarra.Actualizar();
-            a.BarraActiva = false; a.BarraModo = "normal"; a.BarraLinea = true; a.BarraRadio = a.BarraMargen = 0;
+            a.BarraActiva = false; a.BarraModo = "normal"; a.BarraLinea = true; a.BarraRadio = a.BarraMargen = 0; a.IconosElevan = false;
             Datos.Guardar();
             Hacer("restaurar", () =>
             {

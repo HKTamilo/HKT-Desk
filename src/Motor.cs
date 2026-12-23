@@ -31,6 +31,8 @@ namespace HKTDesk
         public bool BarraLinea { get; set; }
         public int BarraRadio { get; set; }
         public int BarraMargen { get; set; }
+        public bool IconosElevan { get; set; }
+        public bool EscritorioEleva { get; set; }
 
         /// Liquid Glass: reemplaza el fondo de la barra y de los widgets.
         public bool Vidrio { get; set; }
@@ -79,7 +81,7 @@ namespace HKTDesk
     {
         public static readonly string Base = AppDomain.CurrentDomain.BaseDirectory;
         public static readonly string Carpeta = Path.Combine(Base, "datos");
-        public static readonly string Dll = Path.Combine(Base, "HKTDeskBarra1.dll");
+        public static readonly string Dll = Path.Combine(Base, "HKTDeskBarra2.dll");
         static string ArchAjustes { get { return Path.Combine(Carpeta, "ajustes.json"); } }
         static string ArchOriginal { get { return Path.Combine(Carpeta, "original.json"); } }
         static readonly object candado = new object();
@@ -537,9 +539,16 @@ namespace HKTDesk
         [ComImport, Guid("1AF3A467-214F-4298-908E-06B03E0B39F9"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         interface IVista2
         {
-            void _1(); void _2(); void _3(); void _4(); void _5(); void _6(); void _7(); void _8(); void _9(); void _10();
+            void _1(); void _2(); void _3();
+            void Item(int i, out IntPtr pidl);
+            void ItemCount(uint que, out int n);
+            void _6(); void _7(); void _8();
+            void GetItemPosition(IntPtr pidl, out System.Drawing.Point p);
+            void _10();
             void _11(); void _12(); void _13(); void _14(); void _15(); void _16(); void _17(); void _18(); void _19(); void _20();
-            void _21(); void _22(); void _23(); void _24(); void _25(); void _26(); void _27(); void _28(); void _29(); void _30();
+            void _21(); void _22(); void _23(); void _24(); void _25(); void _26();
+            void GetItem(int i, ref Guid id, [MarshalAs(UnmanagedType.IUnknown)] out object o);
+            void _28(); void _29(); void _30();
             void _31(); void _32();
             [PreserveSig] int SetViewModeAndIconSize(int modo, int tam);
             [PreserveSig] int GetViewModeAndIconSize(out int modo, out int tam);
@@ -559,6 +568,135 @@ namespace HKTDesk
             Marshal.ThrowExceptionForHR(((IProveedor)esc).QueryService(ref s, ref i, out nav));
             Marshal.ThrowExceptionForHR(((INavegador)nav).QueryActiveShellView(out vista));
             return (IVista2)vista;
+        }
+
+        // ---------- lectura para la animación ----------
+        public class Lectura { public int Tamaño; public List<System.Drawing.Point> Puntos = new List<System.Drawing.Point>(); }
+
+        /// La lista de iconos, o cero si están ocultos.
+        public static IntPtr Lista()
+        {
+            IntPtr l = FindWindowEx(Vista(), IntPtr.Zero, "SysListView32", null);
+            return IsWindowVisible(l) ? l : IntPtr.Zero;
+        }
+
+        [ThreadStatic] static IVista2 vista;
+
+        public static Lectura Leer()
+        {
+            var r = new Lectura();
+            int n, modo;
+            try { vista = vista ?? VistaCom(); vista.ItemCount(2, out n); }
+            catch (Exception) { vista = null; throw; }
+            vista.GetViewModeAndIconSize(out modo, out r.Tamaño);
+            for (int i = 0; i < n; i++)
+            {
+                IntPtr id;
+                System.Drawing.Point p;
+                vista.Item(i, out id);
+                try { vista.GetItemPosition(id, out p); } finally { Marshal.FreeCoTaskMem(id); }
+                p.Offset(0, 5); // la lista deja ese margen sobre el dibujo
+                r.Puntos.Add(p);
+            }
+            return r;
+        }
+
+        [ComImport, Guid("BCC18B79-BA16-442F-80C4-8A59C30C463B"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IFabricaImagen { [PreserveSig] int GetImage(System.Drawing.Size t, int flags, out IntPtr hbm); }
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        struct InfoArchivo
+        {
+            public IntPtr Icono; public int Indice; public uint Atributos;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string Nombre;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 80)] public string Tipo;
+        }
+        [StructLayout(LayoutKind.Sequential)]
+        struct MapaBits { public int Tipo, Ancho, Alto, Fila; public short Planos, Bits; public IntPtr Datos; }
+        [DllImport("shell32", CharSet = CharSet.Unicode)] static extern IntPtr SHGetFileInfo(IntPtr pidl, uint a, ref InfoArchivo i, int n, uint f);
+        [DllImport("shell32")] static extern int SHGetImageList(int cual, ref Guid id, out IntPtr l);
+        [DllImport("comctl32")] static extern IntPtr ImageList_GetIcon(IntPtr l, int i, int f);
+        [DllImport("user32")] static extern bool DestroyIcon(IntPtr h);
+        [DllImport("gdi32")] static extern int GetObject(IntPtr h, int n, out MapaBits b);
+        [DllImport("gdi32")] static extern bool DeleteObject(IntPtr h);
+        [StructLayout(LayoutKind.Sequential)]
+        struct CabeceraBits { public int Tam, Ancho, Alto; public short Planos, Bits; public int Compresion, Bytes, X, Y, Usados, Importantes; }
+        [DllImport("gdi32")] static extern int GetDIBits(IntPtr dc, IntPtr h, uint desde, uint filas, [Out] byte[] px, ref CabeceraBits c, uint uso);
+        [DllImport("user32")] static extern IntPtr GetDC(IntPtr h);
+        [DllImport("user32")] static extern int ReleaseDC(IntPtr h, IntPtr dc);
+
+        /// El icono tal como se ve en el escritorio, con su flecha de acceso directo. Con nitidez 2 sirve para agrandarlo.
+        public static System.Windows.Media.Imaging.BitmapSource Dibujo(int i, int lado, int nitidez)
+        {
+            object o;
+            int t = lado * nitidez;
+            Guid g = typeof(IFabricaImagen).GUID;
+            vista.GetItem(i, ref g, out o);
+            IntPtr h;
+            if (((IFabricaImagen)o).GetImage(new System.Drawing.Size(t, t), 0, out h) < 0) return null;
+            System.Windows.Media.Imaging.BitmapSource img;
+            try
+            {
+                MapaBits b;
+                GetObject(h, Marshal.SizeOf(typeof(MapaBits)), out b);
+                if (b.Bits != 32 || b.Datos == IntPtr.Zero) return null;
+                // Los iconos vienen de abajo hacia arriba y las miniaturas al revés: se piden siempre de arriba hacia abajo (alto negativo).
+                var c = new CabeceraBits { Tam = 40, Ancho = b.Ancho, Alto = -b.Alto, Planos = 1, Bits = 32 };
+                var px = new byte[b.Ancho * b.Alto * 4];
+                IntPtr dc = GetDC(IntPtr.Zero);
+                int filas;
+                try { filas = GetDIBits(dc, h, 0, (uint)b.Alto, px, ref c, 0); } finally { ReleaseDC(IntPtr.Zero, dc); }
+                if (filas == 0) return null;
+                img = System.Windows.Media.Imaging.BitmapSource.Create(b.Ancho, b.Alto, 96, 96, System.Windows.Media.PixelFormats.Pbgra32, null, px, b.Ancho * 4);
+            }
+            finally { DeleteObject(h); }
+
+            var v = new System.Windows.Media.DrawingVisual();
+            using (var d = v.RenderOpen())
+            {
+                // Las miniaturas no siempre son cuadradas.
+                d.DrawImage(img, new System.Windows.Rect((t - img.PixelWidth) / 2, (t - img.PixelHeight) / 2, img.PixelWidth, img.PixelHeight));
+                var flecha = Flecha(i);
+                if (flecha != null) d.DrawImage(flecha, new System.Windows.Rect(0, t - flecha.PixelHeight * nitidez, flecha.PixelWidth * nitidez, flecha.PixelHeight * nitidez));
+            }
+            var r = new System.Windows.Media.Imaging.RenderTargetBitmap(t, t, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+            r.Render(v);
+            r.Freeze();
+            return r;
+        }
+
+        static System.Windows.Media.Imaging.BitmapSource Flecha(int i)
+        {
+            IntPtr id;
+            vista.Item(i, out id);
+            var f = new InfoArchivo();
+            // 0x100 icono, 0x40 índice de superposición, 0x8 por PIDL
+            try { SHGetFileInfo(id, 0, ref f, Marshal.SizeOf(typeof(InfoArchivo)), 0x100 | 0x40 | 0x8); }
+            finally { Marshal.FreeCoTaskMem(id); }
+            if (f.Icono != IntPtr.Zero) DestroyIcon(f.Icono);
+            int capa = (int)((uint)f.Indice >> 24);
+            if (capa == 0) return null;
+            Guid g = typeof(IListaImagenes).GUID;
+            IntPtr l;
+            if (SHGetImageList(0, ref g, out l) < 0) return null;
+            int n = -1;
+            try { ((IListaImagenes)Marshal.GetObjectForIUnknown(l)).GetOverlayImage(capa, out n); } finally { Marshal.Release(l); }
+            IntPtr h = n < 0 ? IntPtr.Zero : ImageList_GetIcon(l, n, 1);
+            if (h == IntPtr.Zero) return null;
+            try { return Imaging(h); } finally { DestroyIcon(h); }
+        }
+
+        static System.Windows.Media.Imaging.BitmapSource Imaging(IntPtr icono)
+        {
+            return System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(icono, System.Windows.Int32Rect.Empty, System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());
+        }
+
+        [ComImport, Guid("46EB5926-582E-4017-9FDF-E8998DAA0950"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IListaImagenes
+        {
+            void _1(); void _2(); void _3(); void _4(); void _5(); void _6(); void _7(); void _8(); void _9(); void _10();
+            void _11(); void _12(); void _13(); void _14(); void _15(); void _16(); void _17(); void _18(); void _19(); void _20();
+            void _21(); void _22(); void _23(); void _24(); void _25(); void _26(); void _27(); void _28();
+            void GetOverlayImage(int capa, out int i);
         }
 
         public static int Tamaño

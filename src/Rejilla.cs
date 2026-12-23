@@ -56,6 +56,17 @@ namespace HKTDesk
             return null;
         }
 
+        /// Para cambiar de tamaño sin saltar a otra parte: el espacio nuevo contiene al anterior, o queda dentro de él.
+        public static Rect? Junto(Rect antes, Size s, List<Rect> ocupados)
+        {
+            var centro = new Point(antes.X + antes.Width / 2, antes.Y + antes.Height / 2);
+            var z = WF.Screen.AllScreens.Select(Crear).OrderBy(x => Fuera(x.Area, centro)).First();
+            var grande = Rect.Inflate(antes, 1, 1);
+            var l = Libres(z, s, ocupados).Where(r => grande.Contains(r) || Rect.Inflate(r, 1, 1).Contains(antes))
+                .OrderBy(r => (r.TopLeft - antes.TopLeft).LengthSquared).Take(1).ToList();
+            return l.Count > 0 ? l[0] : (Rect?)null;
+        }
+
         /// Para un widget nuevo: monitor principal, por columnas desde la derecha.
         public static Rect? Primero(Size s, List<Rect> ocupados)
         {

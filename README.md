@@ -48,13 +48,13 @@ El audio se analiza en memoria. No se graba ni se envía.
 <img src="docs/escritorio.png" alt="Widgets de reloj, sistema, música, notas y calendario" width="100%">
 </div>
 
-Reloj, calendario, música, sistema, notas, repositorios de GitHub y foto. Viven sobre el escritorio, detrás de tus ventanas. Arrástralos y se acomodan solos en espacios fijos, siempre alineados y sin quedar uno encima de otro. Con el clic derecho cambias su tamaño.
+Reloj, calendario, música, sistema, notas, repositorios de GitHub y foto. Viven sobre el escritorio, detrás de tus ventanas. Arrástralos y se acomodan solos en espacios fijos, siempre alineados y sin quedar uno encima de otro. Tira de la esquina inferior derecha para agrandarlos o achicarlos.
 
 ## Barra de tareas
 
 <img src="docs/barra.png" alt="Opciones de la barra de tareas: fondo, color, opacidad, esquinas y margen" width="100%">
 
-Transparente, de color o de vidrio, en todos los monitores. Con esquinas redondeadas y margen se convierte en un dock flotante.
+Transparente, de color o de vidrio, en todos los monitores. Con esquinas redondeadas y margen se convierte en un dock flotante, y los iconos pueden **elevarse al pasar el mouse**.
 
 ## Perfiles
 
@@ -66,7 +66,7 @@ Guarda hasta nueve combinaciones y cambia entre ellas con <kbd>Ctrl</kbd> + <kbd
 
 - **Tema y color:** claro, oscuro o según la hora, y color de énfasis.
 - **Ventanas:** color de título, texto y borde, y forma de las esquinas.
-- **Iconos:** cambia los de accesos directos, carpetas y sistema con archivos ICO, PNG o JPG.
+- **Iconos:** cambia los de accesos directos, carpetas y sistema con archivos ICO, PNG o JPG, y haz que los del escritorio se eleven al pasar el mouse.
 - **Fondo:** elige la imagen del escritorio.
 - **Marcha atrás:** **Restaurar Windows** deshace los cambios hechos con HKT Desk.
 
@@ -102,6 +102,7 @@ No usa drivers ni modifica archivos de Windows.
 
 - **Barra de tareas:** `src/barra.cpp` es una DLL que Explorer carga mediante la API de diagnóstico XAML de Windows. Es una vía pensada para herramientas de desarrollo: una actualización de Windows puede dejarla sin efecto, y un antivirus podría avisar.
 - **Ventanas:** usa atributos de DWM. El cambio dura mientras HKT Desk esté abierto.
+- **Iconos del escritorio:** HKT Desk dibuja encima una copia que se eleva y deja pasar los clics. No carga nada en Explorer para esto.
 - **Lo demás:** usa el registro del usuario y las API del escritorio.
 
 </details>

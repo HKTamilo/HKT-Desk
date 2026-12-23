@@ -64,6 +64,7 @@ namespace HKTDesk
                 capas.Children.Add(imagen); capas.Children.Add(velo);
             }
             capas.Children.Add(dentro);
+            capas.Children.Add(CrearEsquina());
             marco.Child = capas;
             FondoMusica();
             Estilo();
@@ -73,7 +74,7 @@ namespace HKTDesk
                 if (Datos.A.WidgetFijos || Mouse.LeftButton != MouseButtonState.Pressed) return;
                 Arrastrar();
             };
-            LocationChanged += delegate { if (guia != null) Guiar(); };
+            LocationChanged += delegate { if (guia != null && !estirando) Guiar(); };
             guardar.Tick += delegate { guardar.Stop(); Datos.Guardar(); };
             reloj.Tick += delegate { tic(); };
             if (tic != null) { tic(); reloj.Start(); }
@@ -86,7 +87,7 @@ namespace HKTDesk
             {
                 Reposar();
                 // Cambió la escala o el contenido: vuelve a ocupar casillas completas.
-                if (!IsLoaded || Math.Abs(ActualWidth - medida.Width) < 1.5 && Math.Abs(ActualHeight - medida.Height) < 1.5) return;
+                if (!IsLoaded || estirando || Math.Abs(ActualWidth - medida.Width) < 1.5 && Math.Abs(ActualHeight - medida.Height) < 1.5) return;
                 Ajustar(); Encajar(false);
             };
         }
@@ -139,11 +140,115 @@ namespace HKTDesk
         /// Estira el widget hasta completar casillas, para que todos queden alineados.
         public Size Ajustar()
         {
-            marco.MinWidth = marco.MinHeight = 0;
-            marco.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            medida = Rejilla.Completar(marco.DesiredSize);
+            var s = Natural();
+            medida = Rejilla.Completar(new Size(s.Width * Conf.Escala, s.Height * Conf.Escala));
             marco.MinWidth = medida.Width / Conf.Escala; marco.MinHeight = medida.Height / Conf.Escala;
             return medida;
+        }
+
+        /// Lo que ocupa el contenido a escala 1, sin estirar.
+        Size Natural()
+        {
+            marco.MinWidth = marco.MinHeight = 0;
+            marco.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            return new Size(marco.DesiredSize.Width / Conf.Escala, marco.DesiredSize.Height / Conf.Escala);
+        }
+
+        // ---------- tamaño ----------
+        const double EscalaMin = 0.5, EscalaMax = 3;
+        bool estirando;
+        double escalaAntes;
+        Size natural, tamañoAntes;
+        Rect? destino;
+        Point origen;
+
+        /// Tirador de la esquina inferior derecha. Aparece al pasar el mouse por el widget.
+        UIElement CrearEsquina()
+        {
+            var arco = new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M16,4 A12,12 0 0 1 4,16"), StrokeThickness = 3, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
+                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 6, 6)
+            };
+            arco.SetBinding(System.Windows.Shapes.Shape.StrokeProperty, new System.Windows.Data.Binding("Foreground") { Source = this });
+            var p = marco.Padding;
+            var g = new Grid
+            {
+                Width = 32, Height = 32, Background = Brushes.Transparent, Cursor = Cursors.SizeNWSE, Opacity = 0, ToolTip = "Arrastra para cambiar el tamaño",
+                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, -p.Right, -p.Bottom)
+            };
+            g.Children.Add(arco);
+            Action<double> ver = o => { if (Animar) g.BeginAnimation(OpacityProperty, Curva(g.Opacity, o, 140)); else g.Opacity = o; };
+            MouseEnter += delegate { g.Visibility = Datos.A.WidgetFijos ? Visibility.Collapsed : Visibility.Visible; ver(0.8); };
+            MouseLeave += delegate { if (!estirando) ver(0); };
+            g.MouseLeftButtonDown += (s, e) =>
+            {
+                e.Handled = true; // si no, también movería el widget
+                if (!g.CaptureMouse()) return;
+                origen = PuntoPantalla(e);
+                EmpezarTamaño();
+            };
+            g.MouseMove += (s, e) => { if (estirando) Estirar(PuntoPantalla(e) - origen); };
+            g.MouseLeftButtonUp += (s, e) => { e.Handled = true; g.ReleaseMouseCapture(); };
+            g.LostMouseCapture += delegate { TerminarTamaño(); if (!IsMouseOver) ver(0); };
+            return g;
+        }
+
+        Point PuntoPantalla(MouseEventArgs e)
+        {
+            var p = PointToScreen(e.GetPosition(this));
+            return PresentationSource.FromVisual(this).CompositionTarget.TransformFromDevice.Transform(p);
+        }
+
+        void EmpezarTamaño()
+        {
+            BeginAnimation(LeftProperty, null); BeginAnimation(TopProperty, null);
+            escalaAntes = Conf.Escala; tamañoAntes = medida;
+            estirando = true; destino = null;
+            natural = Natural();
+            guia = new Guia();
+        }
+
+        void Estirar(Vector v)
+        {
+            if (destino == null && v.Length < 5) return; // un clic no es arrastrar
+            double k = (tamañoAntes.Width + v.X + tamañoAntes.Height + v.Y) / (tamañoAntes.Width + tamañoAntes.Height);
+            double e = Math.Max(EscalaMin, Math.Min(EscalaMax, escalaAntes * k));
+            var otros = Ocupados();
+            Rect? r = null;
+            // Si no cabe tan grande, crece hasta donde haya espacio.
+            for (; r == null; e = Math.Max(escalaAntes, e - 0.05))
+            {
+                var t = Rejilla.Completar(new Size(natural.Width * e, natural.Height * e));
+                r = casilla == null ? Rejilla.Cercano(new Rect(new Point(Left, Top), t), otros) : Rejilla.Junto(casilla.Value, t, otros);
+                if (r != null || e <= escalaAntes) break;
+            }
+            if (r == null) return;
+            destino = r;
+            Conf.Escala = e;
+            marco.LayoutTransform = new ScaleTransform(e, e);
+            guia.Poner(r.Value);
+            if (!guia.IsVisible) guia.Show();
+        }
+
+        void TerminarTamaño()
+        {
+            if (!estirando) return;
+            guia.Close(); guia = null;
+            if (destino != null)
+            {
+                // El contenido llena las casillas elegidas.
+                var d = destino.Value;
+                Conf.Escala = Math.Max(EscalaMin, Math.Min(EscalaMax, Math.Min(d.Width / natural.Width, d.Height / natural.Height)));
+                Left = d.X; Top = d.Y;
+            }
+            else Conf.Escala = escalaAntes;
+            Estilo();
+            Ajustar();
+            estirando = false;
+            Encajar(true);
+            Conf.X = casilla == null ? Left : casilla.Value.X; Conf.Y = casilla == null ? Top : casilla.Value.Y;
+            Datos.Guardar();
         }
 
         List<Rect> Ocupados() { return Abiertos.Where(o => o != this && o.casilla != null).Select(o => o.casilla.Value).ToList(); }
