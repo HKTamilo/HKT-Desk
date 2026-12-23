@@ -65,10 +65,40 @@ namespace HKTDesk
                 long n = r.ToInt64();
                 if (n < 0) throw new Win32Exception((int)n, "Windows rechazó ese estilo (0x" + ((int)n).ToString("X8") + ").");
                 if (n == 0) throw new InvalidOperationException("No había ninguna barra que cambiar.");
+                modoPrevio = modo; argbPrevio = argb; radioPrevio = radio; margenPrevio = margen;
                 return (int)n;
             }
             finally { Marshal.FreeHGlobal(cd.Datos); }
         }
+
+        static string modoPrevio, argbPrevio;
+        static int radioPrevio, margenPrevio;
+
+        /// Llega al nuevo aspecto en pasos cortos. Sin un color de partida conocido, cambia de una vez.
+        public static int Transicion(string dll, string modo, string argb, bool linea, int radio, int margen)
+        {
+            bool puede = Ventana() != IntPtr.Zero && ConColor(modoPrevio) && ConColor(modo);
+            if (puede)
+            {
+                uint a = Convert.ToUInt32(argbPrevio, 16), b = Convert.ToUInt32(argb, 16);
+                if (modoPrevio == "transparente") a = b & 0xFFFFFF;
+                if (modo == "transparente") b = a & 0xFFFFFF;
+                int r0 = radioPrevio, m0 = margenPrevio;
+                const int pasos = 12;
+                for (int k = 1; k < pasos; k++)
+                {
+                    double t = 1 - Math.Pow(1 - (double)k / pasos, 3);
+                    uint c = 0;
+                    for (int s = 0; s < 32; s += 8)
+                        c |= (uint)Math.Round((a >> s & 0xFF) + ((double)(b >> s & 0xFF) - (a >> s & 0xFF)) * t) << s;
+                    Aplicar(dll, "color", c.ToString("X8"), linea, (int)(r0 + (radio - r0) * t), (int)(m0 + (margen - m0) * t));
+                    Thread.Sleep(16);
+                }
+            }
+            return Aplicar(dll, modo, argb, linea, radio, margen);
+        }
+
+        static bool ConColor(string m) { return m == "color" || m == "transparente"; }
 
         /// Solo toca la barra si el módulo ya está cargado.
         public static void Normal(string dll)

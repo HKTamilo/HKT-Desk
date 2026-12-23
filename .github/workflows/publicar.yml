@@ -1,0 +1,27 @@
+# Al subir una etiqueta v*, compila HKT Desk y publica el ZIP en Releases.
+name: Publicar
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  compilar:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar
+        shell: cmd
+        run: call compilar.cmd
+      - name: Armar ZIP
+        shell: pwsh
+        run: |
+          foreach ($f in 'HKTDesk.exe', 'HKTDeskBarra1.dll') { if (-not (Test-Path "HKTDesk/$f")) { throw "Falta $f" } }
+          Compress-Archive -Path HKTDesk -DestinationPath HKTDesk.zip
+          $h = (Get-FileHash HKTDesk.zip -Algorithm SHA256).Hash.ToLower()
+          "$h  HKTDesk.zip" | Out-File HKTDesk.zip.sha256 -Encoding ascii
+      - name: Publicar
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME HKTDesk.zip HKTDesk.zip.sha256 --verify-tag --title "HKT Desk $env:GITHUB_REF_NAME" --notes-file docs/notas.md

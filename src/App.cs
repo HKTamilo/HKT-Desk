@@ -308,10 +308,18 @@ namespace HKTDesk
             p.Children.Add(new Border { Child = s, Style = (Style)Resources["Fila"] });
         }
 
+        int ultima = -1;
         void Ir(int i)
         {
             Func<UIElement>[] f = { PaginaEstilos, PaginaBarra, PaginaTema, PaginaIconos, PaginaVentanas, PaginaFondo, PaginaWidgets, PaginaPerfiles };
-            if (i >= 0) pagina.Content = f[i]();
+            if (i < 0) return;
+            pagina.Content = f[i]();
+            if (i == ultima || !Widget.Animar) return;
+            ultima = i;
+            var t = new TranslateTransform();
+            pagina.RenderTransform = t;
+            pagina.BeginAnimation(OpacityProperty, Widget.Curva(0, 1, 180));
+            t.BeginAnimation(TranslateTransform.YProperty, Widget.Curva(10, 0, 220));
         }
 
         static string Archivo(string filtro)
@@ -321,7 +329,9 @@ namespace HKTDesk
         }
 
         // ---------- páginas ----------
-        void AplicarBarra()
+        void AplicarBarra() { AplicarBarra(false); }
+
+        void AplicarBarra(bool suave)
         {
             a.BarraActiva = a.Vidrio || a.BarraModo != "normal" || !a.BarraLinea || a.BarraRadio > 0 || a.BarraMargen > 0;
             Datos.Guardar();
@@ -329,7 +339,7 @@ namespace HKTDesk
             bool linea = a.BarraLinea; int radio = a.Vidrio ? Math.Min(a.BarraRadio, Vidrio.Radio) : a.BarraRadio, margen = a.BarraMargen;
             Hacer("barra", () =>
             {
-                int n = Barra.Aplicar(Datos.Dll, modo, argb, linea, radio, margen);
+                int n = suave && Widget.Animar ? Barra.Transicion(Datos.Dll, modo, argb, linea, radio, margen) : Barra.Aplicar(Datos.Dll, modo, argb, linea, radio, margen);
                 return "Barra de tareas actualizada en " + n + (n == 1 ? " monitor" : " monitores");
             });
         }
@@ -337,7 +347,9 @@ namespace HKTDesk
         UIElement PaginaEstilos()
         {
             var p = Pagina("Estilos", "Cambia varias cosas de una vez. Después puedes ajustar cada una en su apartado.");
-            Fila(p, "Apple", "Dock flotante y centrado, ventanas redondeadas y azul de macOS. Respeta tu tema claro u oscuro.", Boton("Aplicar", EstiloApple));
+            var tarjetas = new WrapPanel { Width = 632, Margin = new Thickness(0, 0, -12, 6) };
+            foreach (var e in Estilo.Todos) tarjetas.Children.Add(Tarjeta(e));
+            p.Children.Add(tarjetas);
             Fila(p, "Original de Windows", "Deshace todos los cambios hechos con HKT Desk.", Boton("Restaurar", Restaurar));
             Fila(p, "Liquid Glass", "Vidrio con desenfoque y brillo en los bordes, para la barra de tareas y los widgets. Se combina con cualquier estilo.", Interruptor(a.Vidrio, CambiarVidrio));
             return p;
@@ -351,24 +363,53 @@ namespace HKTDesk
             Widget.Repintar();
         }
 
-        void EstiloApple()
+        void AplicarEstilo(Estilo e)
         {
-            bool claro = Reg.Entero(Reg.Tema, "SystemUsesLightTheme", 1) == 1;
-            a.BarraModo = "color"; a.BarraColor = claro ? "F5F5F7" : "1C1C1E"; a.BarraOpacidad = claro ? 70 : 60;
-            a.BarraLinea = false; a.BarraRadio = 16;
-            a.BarraMargen = (int)Math.Min(600, SystemParameters.PrimaryScreenWidth * 0.28);
-            a.VentanaEsquinas = 2;
+            bool claro = e.Oscuro == null && Reg.Entero(Reg.Tema, "SystemUsesLightTheme", 1) == 1;
+            bool suave = !a.Vidrio;
+            a.BarraModo = e.BarraModo; a.BarraColor = claro ? "F5F5F7" : e.BarraColor; a.BarraOpacidad = claro ? 70 : e.BarraOpacidad;
+            a.BarraLinea = e.BarraLinea; a.BarraRadio = e.BarraRadio;
+            a.BarraMargen = e.Dock ? (int)Math.Min(600, SystemParameters.PrimaryScreenWidth * 0.28) : 0;
+            a.VentanaTitulo = e.Titulo; a.VentanaTexto = e.TextoTitulo; a.VentanaBorde = e.Borde; a.VentanaEsquinas = e.Esquinas;
+            if (e.Vidrio != null) a.Vidrio = e.Vidrio.Value;
+            if (e.WidgetFondo != null) { a.WidgetFondo = e.WidgetFondo; a.WidgetTexto = e.WidgetTexto; a.WidgetOpacidad = e.WidgetOpacidad; }
+            if (e.Oscuro != null) a.TemaAuto = false; // si no, la hora desharía el tema del estilo
             AplicarVentanas();
-            Hacer("apple", () =>
+            VidrioBarra.Actualizar();
+            Widget.Repintar();
+            AplicarBarra(suave);
+            Hacer("estilo", () =>
             {
-                Sistema.OpcionBarra(Reg.Avanzado, "TaskbarAl", 1);
+                if (e.Oscuro != null)
+                {
+                    int v = e.Oscuro.Value ? 0 : 1;
+                    if (Reg.Entero(Reg.Tema, "SystemUsesLightTheme", 1) != v) Sistema.Tema("SystemUsesLightTheme", v == 1);
+                    if (Reg.Entero(Reg.Tema, "AppsUseLightTheme", 1) != v) Sistema.Tema("AppsUseLightTheme", v == 1);
+                }
+                Sistema.OpcionBarra(Reg.Avanzado, "TaskbarAl", e.Izquierda ? 0 : 1);
                 Sistema.OpcionBarra(Reg.Busqueda, "SearchboxTaskbarMode", 0);
                 Sistema.OpcionBarra(Reg.Avanzado, "ShowTaskViewButton", 0);
-                Sistema.CambiarAcento("007AFF");
-                return null;
+                Sistema.CambiarAcento(e.Acento);
+                return "Estilo " + e.Nombre + " aplicado";
             });
-            AplicarBarra();
             Ir(menu.SelectedIndex);
+        }
+
+        UIElement Tarjeta(Estilo e)
+        {
+            var s = new StackPanel();
+            s.Children.Add(e.VistaPrevia(282, 132));
+            var pie = new DockPanel { Margin = new Thickness(2, 10, 0, 0) };
+            var b = Boton("Aplicar", () => AplicarEstilo(e));
+            b.VerticalAlignment = VerticalAlignment.Top;
+            System.Windows.Automation.AutomationProperties.SetName(b, "Aplicar " + e.Nombre);
+            DockPanel.SetDock(b, Dock.Right);
+            var t = new StackPanel { Margin = new Thickness(0, 0, 10, 0) };
+            t.Children.Add(new TextBlock { Text = e.Nombre, FontWeight = FontWeights.SemiBold });
+            t.Children.Add(new TextBlock { Text = e.Detalle, FontSize = 12.5, Foreground = (Brush)Resources["Tenue"], TextWrapping = TextWrapping.Wrap });
+            pie.Children.Add(b); pie.Children.Add(t);
+            s.Children.Add(pie);
+            return new Border { Child = s, Background = (Brush)Resources["Panel"], CornerRadius = new CornerRadius(10), Padding = new Thickness(12), Margin = new Thickness(0, 0, 8, 8), Width = 306 };
         }
 
         UIElement PaginaBarra()
@@ -506,6 +547,7 @@ namespace HKTDesk
                 var b = Boton("+ " + t, () =>
                 {
                     string dato = null;
+                    if (tipo == "Música" && a.Widgets.Any(x => x.Tipo == "Música")) { Aviso("El widget de música ya está en el escritorio.", false); return; }
                     if (tipo == "Notas" && a.Widgets.Any(x => x.Tipo == "Notas")) { Aviso("Las notas ya están en el escritorio.", false); return; }
                     if (tipo == "GitHub" && (dato = a.GitHub) == "") { Aviso("Escribe primero tu usuario de GitHub, más abajo.", true); return; }
                     if (tipo == "Foto" && (dato = Archivo("Imágenes|*.jpg;*.jpeg;*.png;*.bmp")) == null) return;

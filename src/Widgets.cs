@@ -12,6 +12,7 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
@@ -19,7 +20,7 @@ namespace HKTDesk
 {
     public class Widget : Window
     {
-        public static readonly string[] Tipos = { "Reloj", "Calendario", "Sistema", "Notas", "GitHub", "Foto" };
+        public static readonly string[] Tipos = { "Reloj", "Calendario", "Música", "Sistema", "Notas", "GitHub", "Foto" };
         public static readonly List<Widget> Abiertos = new List<Widget>();
         static readonly CultureInfo Es = new CultureInfo("es-CL");
 
@@ -66,11 +67,51 @@ namespace HKTDesk
             reloj.Tick += delegate { tic(); };
             if (tic != null) { tic(); reloj.Start(); }
             Closed += delegate { reloj.Stop(); quieto.Stop(); if (guardar.IsEnabled) { guardar.Stop(); Datos.Guardar(); } };
-            Loaded += delegate { TraerAPantalla(); };
+            Loaded += delegate { TraerAPantalla(); Aparecer(); };
             // DWM ignora el recorte de las esquinas si la ventana aun no se ve o esta cambiando de medida.
             quieto.Tick += delegate { quieto.Stop(); Desenfocar(); };
             ContentRendered += delegate { Reposar(); };
             SizeChanged += delegate { Reposar(); };
+        }
+
+        // ---------- animaciones ----------
+        // Respeta la opción de Windows que apaga los efectos de animación.
+        public static bool Animar { get { return SystemParameters.ClientAreaAnimation; } }
+
+        public static DoubleAnimation Curva(double de, double a, int ms)
+        {
+            return new DoubleAnimation(de, a, TimeSpan.FromMilliseconds(ms)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+        }
+
+        void Aparecer()
+        {
+            if (!Animar) return;
+            var e = new ScaleTransform(1, 1);
+            marco.RenderTransformOrigin = new Point(0.5, 0.5);
+            marco.RenderTransform = e;
+            marco.BeginAnimation(OpacityProperty, Curva(0, 1, 240));
+            e.BeginAnimation(ScaleTransform.ScaleXProperty, Curva(0.94, 1, 280));
+            e.BeginAnimation(ScaleTransform.ScaleYProperty, Curva(0.94, 1, 280));
+        }
+
+        void Desaparecer()
+        {
+            var fuente = PresentationSource.FromVisual(this) as HwndSource;
+            if (!Animar || fuente == null) { Close(); return; }
+            quieto.Stop();
+            if (desenfocado) HKTDesk.Vidrio.Aplicar(fuente.Handle, false, false); // el desenfoque no se puede desvanecer
+            IsHitTestVisible = false;
+            var s = Curva(1, 0, 160);
+            s.Completed += delegate { Close(); };
+            marco.BeginAnimation(OpacityProperty, s);
+        }
+
+        static Brush Hacia(Brush actual, Color c)
+        {
+            var b = actual as SolidColorBrush;
+            if (!Animar || b == null || b.IsFrozen) return new SolidColorBrush(c);
+            b.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(c, TimeSpan.FromMilliseconds(260)));
+            return b;
         }
 
         // Si se desconectó un monitor, el widget no puede quedar fuera de vista.
@@ -110,8 +151,8 @@ namespace HKTDesk
             var f = Rgb(Datos.A.WidgetFondo);
             // Con alfa 0 la ventana dejaría de recibir clics.
             f.A = (byte)Math.Max(1, Datos.A.WidgetOpacidad * 255 / 100);
-            marco.Background = new SolidColorBrush(f);
-            Foreground = new SolidColorBrush(Rgb(Datos.A.WidgetTexto));
+            if (!Datos.A.Vidrio) marco.Background = Hacia(marco.Background, f);
+            Foreground = Hacia(Foreground, Rgb(Datos.A.WidgetTexto));
             marco.LayoutTransform = new ScaleTransform(Conf.Escala, Conf.Escala);
             bool vidrio = Datos.A.Vidrio;
             marco.CornerRadius = new CornerRadius(vidrio ? HKTDesk.Vidrio.Radio / Conf.Escala : 16);
@@ -162,7 +203,7 @@ namespace HKTDesk
         {
             Abiertos.Remove(this);
             Datos.A.Widgets.Remove(Conf);
-            Close();
+            Desaparecer();
             Datos.Guardar();
             if (Cambio != null) Cambio();
         }
@@ -180,6 +221,7 @@ namespace HKTDesk
             {
                 case "Reloj": return CrearReloj();
                 case "Calendario": return CrearCalendario();
+                case "Música": return CrearMusica();
                 case "Sistema": return CrearSistema();
                 case "Notas": return CrearNotas();
                 case "GitHub": return CrearGitHub();
@@ -239,6 +281,78 @@ namespace HKTDesk
             if (hoy) { b.BorderThickness = new Thickness(1.5); b.SetBinding(Border.BorderBrushProperty, new System.Windows.Data.Binding("Foreground") { Source = this }); t.FontWeight = FontWeights.Bold; }
             Grid.SetRow(b, fila); Grid.SetColumn(b, col);
             g.Children.Add(b);
+        }
+
+        UIElement CrearMusica()
+        {
+            var m = new Musica();
+            var g = new Grid { Width = 300 };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.ColumnDefinitions.Add(new ColumnDefinition());
+            var arte = new Pelota { Margin = new Thickness(-8, -6, 8, -8) };
+            var titulo = Texto(16, 1); titulo.FontWeight = FontWeights.SemiBold; titulo.TextTrimming = TextTrimming.CharacterEllipsis;
+            var artista = Texto(13, 0.75); artista.TextTrimming = TextTrimming.CharacterEllipsis; artista.Margin = new Thickness(0, 1, 0, 8);
+            var botones = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(-9, 0, 0, 0) };
+            System.Windows.Shapes.Path figura, otra;
+            Func<System.Threading.Tasks.Task> refrescar = null;
+            var antes = BotonMusica("Anterior", "M2,1 H4 V15 H2 Z M15,1 V15 L5,8 Z", out otra);
+            var centro = BotonMusica("Reproducir o pausar", Musica.IconoPlay, out figura);
+            var luego = BotonMusica("Siguiente", "M1,1 L11,8 L1,15 Z M12,1 H14 V15 H12 Z", out otra);
+            antes.Click += async delegate { try { await m.Anterior(); } catch (Exception) { } };
+            centro.Click += async delegate { try { await m.Alternar(); await refrescar(); } catch (Exception) { } };
+            luego.Click += async delegate { try { await m.Siguiente(); } catch (Exception) { } };
+            botones.Children.Add(antes); botones.Children.Add(centro); botones.Children.Add(luego);
+            var onda = new Onda { Width = 84, Height = 24, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            onda.SetBinding(Vivo.PincelProperty, new System.Windows.Data.Binding("Foreground") { Source = this });
+            botones.Children.Add(onda);
+            var textos = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            textos.Children.Add(titulo); textos.Children.Add(artista); textos.Children.Add(botones);
+            Grid.SetColumn(textos, 1);
+            g.Children.Add(arte); g.Children.Add(textos);
+
+            bool ocupado = false, primera = true;
+            refrescar = async delegate
+            {
+                if (ocupado) return;
+                ocupado = true;
+                try
+                {
+                    if (await m.Actualizar() || primera)
+                    {
+                        primera = false;
+                        titulo.Text = m.HaySesion ? (string.IsNullOrEmpty(m.Titulo) ? "Sin título" : m.Titulo) : "Nada sonando";
+                        artista.Text = m.HaySesion ? m.Artista : "Pon música en Spotify o YouTube";
+                        arte.Imagen = m.Caratula;
+                        // Los anillos toman el color de la carátula; sin ella, el del texto.
+                        if (m.Caratula != null) arte.Pincel = new SolidColorBrush(Musica.Dominante(m.Caratula));
+                        else arte.SetBinding(Vivo.PincelProperty, new System.Windows.Data.Binding("Foreground") { Source = this });
+                        if (Animar) { arte.BeginAnimation(OpacityProperty, Curva(0, 1, 260)); titulo.BeginAnimation(OpacityProperty, Curva(0, 1, 260)); }
+                    }
+                    figura.Data = Geometry.Parse(m.Sonando ? Musica.IconoPausa : Musica.IconoPlay);
+                    onda.Sonando = arte.Sonando = m.Sonando;
+                    botones.IsEnabled = m.HaySesion;
+                    botones.Opacity = m.HaySesion ? 1 : 0.35;
+                }
+                catch (Exception) { titulo.Text = "Sin control de música"; artista.Text = "Windows no respondió. Reintentando…"; primera = true; }
+                finally { ocupado = false; }
+            };
+            reloj.Interval = TimeSpan.FromSeconds(1);
+            tic = delegate { refrescar(); };
+            return g;
+        }
+
+        Button BotonMusica(string nombre, string dibujo, out System.Windows.Shapes.Path figura)
+        {
+            figura = new System.Windows.Shapes.Path { Data = Geometry.Parse(dibujo), Width = 16, Height = 16 };
+            figura.SetBinding(System.Windows.Shapes.Shape.FillProperty, new System.Windows.Data.Binding("Foreground") { Source = this });
+            var b = new Button { Content = figura, Cursor = Cursors.Hand, ToolTip = nombre };
+            b.Template = (ControlTemplate)System.Windows.Markup.XamlReader.Parse(
+                "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='Button'>" +
+                "<Border x:Name='b' Width='34' Height='30' CornerRadius='8' Background='#01000000'><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></Border>" +
+                "<ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='Background' Value='#30808080'/></Trigger>" +
+                "<Trigger Property='IsPressed' Value='True'><Setter TargetName='b' Property='Opacity' Value='0.6'/></Trigger></ControlTemplate.Triggers></ControlTemplate>");
+            System.Windows.Automation.AutomationProperties.SetName(b, nombre);
+            return b;
         }
 
         UIElement CrearSistema()
