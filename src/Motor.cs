@@ -27,6 +27,8 @@ namespace HKTDesk
         public bool Segundos { get; set; }
         public bool SinFecha { get; set; }
         public bool SinControles { get; set; }
+        public double Giro { get; set; }     // grados de inclinación
+        public double Vuelco { get; set; }
     }
 
     public class Ajustes

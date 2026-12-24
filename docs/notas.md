@@ -1,14 +1,9 @@
 ## Novedades
 
-- **Letra de canciones:** un widget muestra la letra de lo que suena, a su ritmo, moderna o manuscrita.
-- **Música en tarjeta** y **reloj apilado**, dos diseños nuevos.
-- **Personaliza cada widget** con clic derecho: diseño, color, tipografía, fondo y tamaño.
-- **Tus dispositivos en la esquina:** deja el mouse en la esquina superior derecha y ves lo que tienes conectado. Actívalo en Widgets.
-- **Batería** de los Logitech inalámbricos compatibles y de los aparatos Bluetooth que la informan.
-- **Conecta algo nuevo** por Bluetooth desde el mismo panel.
-- **Cambia el nombre, el tipo o la foto** de cada dispositivo.
+- **Widgets en perspectiva:** mantén Ctrl y arrastra un widget para girarlo en 3D, o usa "Perspectiva" en Personalizar.
+- Funciona en todos, también en la música con pelota, vinilo o tarjeta y en la letra. Los botones siguen respondiendo.
 
-El widget de letra envía a LRCLIB el título y el artista de lo que suena. Las letras no siempre existen: dependen de ese servicio.
+Un widget inclinado no usa el desenfoque del vidrio, porque Windows solo lo aplica a rectángulos derechos. Al enderezarlo, vuelve.
 
 ## Instalar
 

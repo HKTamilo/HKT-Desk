@@ -103,6 +103,8 @@ namespace HKTDesk
                     ficha(p, "Controles", !c.SinControles, null, () => c.SinControles = !c.SinControles);
                     ficha(p, "Carátula de fondo", c.Dato == "caratula", null, () => c.Dato = c.Dato == "caratula" ? null : "caratula");
                 }
+                rotulo("Perspectiva"); dentro.Children.Add(Palanca(c)); var pp = fila();
+                foreach (var q in new[] { new { N = "Recto", G = 0.0, V = 0.0 }, new { N = "Izquierda", G = -24.0, V = 0.0 }, new { N = "Derecha", G = 24.0, V = 0.0 }, new { N = "Arriba", G = 0.0, V = 24.0 }, new { N = "Abajo", G = 0.0, V = -24.0 } }) { double g = q.G, v = q.V; ficha(pp, q.N, Math.Abs(c.Giro - g) < 0.5 && Math.Abs(c.Vuelco - v) < 0.5, null, () => { c.Giro = g; c.Vuelco = v; }); }
                 rotulo("Tamaño"); var pt = fila();
                 foreach (var q in new[] { new { N = "Pequeño", E = 0.8 }, new { N = "Mediano", E = 1.0 }, new { N = "Grande", E = 1.4 }, new { N = "Enorme", E = 2.0 } }) { double k = q.E; ficha(pt, q.N, Math.Abs(c.Escala - k) < 0.01, null, () => c.Escala = k); }
             };

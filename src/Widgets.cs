@@ -70,12 +70,13 @@ namespace HKTDesk
             capas.Children.Add(dentro);
             capas.Children.Add(CrearEsquina());
             marco.Child = capas;
+            Montar();
             FondoMusica();
             Estilo();
             if (!muestra) ContextMenu = Menu();
-            MouseLeftButtonDown += delegate
+            MouseLeftButtonDown += (s, e) =>
             {
-                if (Datos.A.WidgetFijos || Mouse.LeftButton != MouseButtonState.Pressed) return;
+                if (Datos.A.WidgetFijos || Mouse.LeftButton != MouseButtonState.Pressed || EmpezarInclinar(e)) return;
                 Arrastrar();
             };
             LocationChanged += delegate { if (guia != null && !estirando) Guiar(); };
@@ -147,6 +148,7 @@ namespace HKTDesk
             var s = Natural();
             medida = Rejilla.Completar(new Size(s.Width * Conf.Escala, s.Height * Conf.Escala));
             marco.MinWidth = medida.Width / Conf.Escala; marco.MinHeight = medida.Height / Conf.Escala;
+            Proyectar();
             return medida;
         }
 
@@ -404,7 +406,7 @@ namespace HKTDesk
             Reposar();
         }
 
-        bool ConVidrio { get { return Datos.A.Vidrio && Conf.Fondo == null; } }
+        bool ConVidrio { get { return Datos.A.Vidrio && Conf.Fondo == null && !Inclinado; } }
 
         void Reposar() { quieto.Stop(); quieto.Start(); }
 

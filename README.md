@@ -86,6 +86,7 @@ Arrástralos y se acomodan solos, siempre alineados. Tira de una esquina para ca
 - **La letra de lo que suena**, línea por línea y a su ritmo, moderna o manuscrita.
 - **Música en tarjeta**, con carátula grande, progreso, aleatorio y repetir.
 - **Personaliza cada widget** con clic derecho: diseño, color, tipografía, fondo y tamaño.
+- **Déjalo en perspectiva:** mantén Ctrl y arrastra un widget para girarlo en 3D. Sus botones siguen funcionando.
 
 En la galería ves cada uno **tal como queda, con tus colores**, antes de agregarlo.
 

@@ -186,7 +186,7 @@ namespace HKTDesk
             var m = new Musica();
             var g = new Grid { MinWidth = 252, MinHeight = 360, VerticalAlignment = VerticalAlignment.Stretch };
             g.RowDefinitions.Add(new RowDefinition()); g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            double r = Datos.A.Vidrio && Conf.Fondo == null ? HKTDesk.Vidrio.Radio / Conf.Escala : 16;
+            double r = ConVidrio ? HKTDesk.Vidrio.Radio / Conf.Escala : 16;
             var tapa = new Border { Margin = new Thickness(-20, -16, -20, 0), CornerRadius = new CornerRadius(r, r, 0, 0) };
             var nota = Texto(64, 0.35); nota.Text = "\uE8D6"; nota.FontFamily = Glifos; nota.HorizontalAlignment = HorizontalAlignment.Center; nota.VerticalAlignment = VerticalAlignment.Center;
             var abajo = new StackPanel { Margin = new Thickness(0, 13, 0, -4) };
