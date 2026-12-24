@@ -18,7 +18,7 @@ using Microsoft.Win32;
 using WF = System.Windows.Forms;
 
 [assembly: AssemblyTitle("HKT Desk")]
-[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
 
 namespace HKTDesk
 {
@@ -136,6 +136,7 @@ namespace HKTDesk
             VidrioBarra.Actualizar();
             Widget.AbrirGuardados();
             Escritorio.Activar(a.EscritorioEleva);
+            Inicio.Activar(a.InicioMac);
             for (int i = 0; i < Perfiles.Maximo; i++) RegisterHotKey(h, 100 + i, 0x4003, (uint)('1' + i)); // Ctrl+Alt+1 a 9
             horario.Tick += delegate { RevisarHorario(); };
             horario.Start();
@@ -157,6 +158,7 @@ namespace HKTDesk
             Ventanas.Soltar();
             VidrioBarra.Cerrar();
             Escritorio.Activar(false);
+            Inicio.Activar(false);
             foreach (var w in Widget.Abiertos.ToList()) w.Close();
             bandeja.Dispose();
             Application.Current.Shutdown();
@@ -419,6 +421,7 @@ namespace HKTDesk
         UIElement PaginaBarra()
         {
             var p = Pagina("Barra de tareas", "Fondo, forma y botones de la barra en todos los monitores.");
+            Fila(p, "Inicio estilo Mac", "Un panel limpio con buscador y tus aplicaciones. Se abre con la tecla Windows o el botón Inicio; Ctrl + Esc abre el de Windows.", Interruptor(a.InicioMac, v => { a.InicioMac = v; Datos.Guardar(); Inicio.Activar(v); Aviso(v ? "Pulsa la tecla Windows para abrirlo" : "Vuelve el Inicio de Windows", false); }));
             string[] modos = { "normal", "transparente", "color" };
             Fila(p, "Fondo", null, Lista(new[] { "Original de Windows", "Transparente", "Color propio", "Liquid Glass" }, a.Vidrio ? 3 : Math.Max(0, Array.IndexOf(modos, a.BarraModo)), i => { if (i < 3) a.BarraModo = modos[i]; CambiarVidrio(i == 3); Ir(1); }));
             if (a.BarraModo == "transparente" && Reg.Entero(Reg.Tema, "SystemUsesLightTheme", 1) == 1)
@@ -671,6 +674,7 @@ namespace HKTDesk
             if (MessageBox.Show(this, "Se deshacen todos los cambios hechos con HKT Desk y se quitan los widgets. Tus notas y perfiles se conservan.", "Restaurar Windows", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
             Widget.QuitarTodos();
             a.EscritorioEleva = false; Escritorio.Activar(false);
+            a.InicioMac = false; Inicio.Activar(false);
             a.VentanasActivas = false; Ventanas.Aplicar();
             a.VentanaTitulo = a.VentanaTexto = a.VentanaBorde = ""; a.VentanaEsquinas = 0;
             a.TemaAuto = false; deDia = null;

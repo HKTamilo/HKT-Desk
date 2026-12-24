@@ -67,6 +67,7 @@ Guarda hasta nueve combinaciones y cambia entre ellas con <kbd>Ctrl</kbd> + <kbd
 - **Tema y color:** claro, oscuro o según la hora, y color de énfasis.
 - **Ventanas:** color de título, texto y borde, y forma de las esquinas.
 - **Iconos:** cambia los de accesos directos, carpetas y sistema con archivos ICO, PNG o JPG, y haz que los del escritorio se eleven al pasar el mouse.
+- **Inicio estilo Mac:** un panel limpio con buscador y tus aplicaciones, que se abre con la tecla Windows.
 - **Fondo:** elige la imagen del escritorio.
 - **Marcha atrás:** **Restaurar Windows** deshace los cambios hechos con HKT Desk.
 
@@ -102,6 +103,7 @@ No usa drivers ni modifica archivos de Windows.
 
 - **Barra de tareas:** `src/barra.cpp` es una DLL que Explorer carga mediante la API de diagnóstico XAML de Windows. Es una vía pensada para herramientas de desarrollo: una actualización de Windows puede dejarla sin efecto, y un antivirus podría avisar.
 - **Ventanas:** usa atributos de DWM. El cambio dura mientras HKT Desk esté abierto.
+- **Inicio estilo Mac:** escucha la tecla Windows y el clic en el botón Inicio. No registra lo que escribes, y con un juego o video en pantalla completa deja de escuchar.
 - **Iconos del escritorio:** HKT Desk dibuja encima una copia que se eleva y deja pasar los clics. No carga nada en Explorer para esto.
 - **Lo demás:** usa el registro del usuario y las API del escritorio.
 

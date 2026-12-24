@@ -34,6 +34,10 @@ namespace HKTDesk
         public bool IconosElevan { get; set; }
         public bool EscritorioEleva { get; set; }
 
+        /// Menú Inicio propio, y cuántas veces se abrió cada aplicación desde él.
+        public bool InicioMac { get; set; }
+        public Dictionary<string, int> InicioUsos { get; set; }
+
         /// Liquid Glass: reemplaza el fondo de la barra y de los widgets.
         public bool Vidrio { get; set; }
 
@@ -64,6 +68,7 @@ namespace HKTDesk
             Widgets = new List<WidgetConf>();
             Notas = ""; GitHub = ""; HoraDia = 7; HoraNoche = 20;
             Perfiles = new List<Perfil>();
+            InicioUsos = new Dictionary<string, int>();
         }
     }
 
@@ -117,6 +122,7 @@ namespace HKTDesk
             A = Leer<Ajustes>(ArchAjustes) ?? new Ajustes();
             if (A.Widgets == null) A.Widgets = new List<WidgetConf>();
             if (A.Perfiles == null) A.Perfiles = new List<Perfil>();
+            if (A.InicioUsos == null) A.InicioUsos = new Dictionary<string, int>();
             Originales = Leer<List<Original>>(ArchOriginal) ?? new List<Original>();
         }
 
@@ -633,6 +639,25 @@ namespace HKTDesk
             vista.GetItem(i, ref g, out o);
             IntPtr h;
             if (((IFabricaImagen)o).GetImage(new System.Drawing.Size(t, t), 0, out h) < 0) return null;
+            var img = Mapa(h);
+            if (img == null) return null;
+
+            var v = new System.Windows.Media.DrawingVisual();
+            using (var d = v.RenderOpen())
+            {
+                // Las miniaturas no siempre son cuadradas.
+                d.DrawImage(img, new System.Windows.Rect((t - img.PixelWidth) / 2, (t - img.PixelHeight) / 2, img.PixelWidth, img.PixelHeight));
+                var flecha = Flecha(i);
+                if (flecha != null) d.DrawImage(flecha, new System.Windows.Rect(0, t - flecha.PixelHeight * nitidez, flecha.PixelWidth * nitidez, flecha.PixelHeight * nitidez));
+            }
+            var r = new System.Windows.Media.Imaging.RenderTargetBitmap(t, t, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+            r.Render(v);
+            r.Freeze();
+            return r;
+        }
+
+        static System.Windows.Media.Imaging.BitmapSource Mapa(IntPtr h)
+        {
             System.Windows.Media.Imaging.BitmapSource img;
             try
             {
@@ -649,19 +674,22 @@ namespace HKTDesk
                 img = System.Windows.Media.Imaging.BitmapSource.Create(b.Ancho, b.Alto, 96, 96, System.Windows.Media.PixelFormats.Pbgra32, null, px, b.Ancho * 4);
             }
             finally { DeleteObject(h); }
+            return img;
+        }
 
-            var v = new System.Windows.Media.DrawingVisual();
-            using (var d = v.RenderOpen())
-            {
-                // Las miniaturas no siempre son cuadradas.
-                d.DrawImage(img, new System.Windows.Rect((t - img.PixelWidth) / 2, (t - img.PixelHeight) / 2, img.PixelWidth, img.PixelHeight));
-                var flecha = Flecha(i);
-                if (flecha != null) d.DrawImage(flecha, new System.Windows.Rect(0, t - flecha.PixelHeight * nitidez, flecha.PixelWidth * nitidez, flecha.PixelHeight * nitidez));
-            }
-            var r = new System.Windows.Media.Imaging.RenderTargetBitmap(t, t, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
-            r.Render(v);
-            r.Freeze();
-            return r;
+        [DllImport("shell32", CharSet = CharSet.Unicode)] static extern int SHCreateItemFromParsingName(string n, IntPtr bc, ref Guid id, [MarshalAs(UnmanagedType.IUnknown)] out object o);
+
+        /// Icono de una aplicación del menú Inicio, o null si no tiene.
+        public static System.Windows.Media.Imaging.BitmapSource DeApp(string app, int t)
+        {
+            object o;
+            Guid g = typeof(IFabricaImagen).GUID;
+            if (SHCreateItemFromParsingName(@"shell:AppsFolder\" + app, IntPtr.Zero, ref g, out o) < 0) return null;
+            IntPtr h;
+            if (((IFabricaImagen)o).GetImage(new System.Drawing.Size(t, t), 4, out h) < 0) return null; // 4: solo el icono
+            var img = Mapa(h);
+            if (img != null) img.Freeze();
+            return img;
         }
 
         static System.Windows.Media.Imaging.BitmapSource Flecha(int i)
