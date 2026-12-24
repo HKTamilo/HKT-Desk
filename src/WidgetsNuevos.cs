@@ -474,7 +474,7 @@ namespace HKTDesk
         public static BitmapSource Vista(string tipo, string estilo, double nitidez)
         {
             string dato = tipo == "GitHub" ? "tu-usuario" : tipo == "Cuenta regresiva" ? new DateTime(DateTime.Today.Year + 1, 1, 1).ToString("yyyy-MM-dd") + "|Año Nuevo" : null;
-            var w = new Widget(new WidgetConf { Tipo = tipo, Estilo = estilo, Dato = dato, Escala = 1 }, true);
+            var w = new Widget(Nuevo(tipo, dato, estilo), true);
             try
             {
                 w.Ajustar();

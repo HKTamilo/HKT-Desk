@@ -21,6 +21,12 @@ namespace HKTDesk
         public double Escala { get; set; }
         public string Dato { get; set; }
         public string Estilo { get; set; }   // null es el original
+        public string Color { get; set; }    // null usa los ajustes generales
+        public string Fuente { get; set; }
+        public string Fondo { get; set; }    // null, "ninguno" o "solido"
+        public bool Segundos { get; set; }
+        public bool SinFecha { get; set; }
+        public bool SinControles { get; set; }
     }
 
     public class Ajustes
@@ -35,6 +41,8 @@ namespace HKTDesk
         public bool IconosElevan { get; set; }
         public bool IconosOla { get; set; }   // los vecinos también crecen
         public bool Isla { get; set; }
+        public bool Esquina { get; set; }
+        public List<EquipoConf> Equipos { get; set; }
         public bool Genio { get; set; }
         public string IconoDe { get; set; } // versión con la que Windows refrescó el icono del programa
         public string AccesoDe { get; set; } // programa al que apunta el acceso del menú Inicio
@@ -94,7 +102,7 @@ namespace HKTDesk
             VentanaTitulo = ""; VentanaTexto = ""; VentanaBorde = "";
             WidgetFondo = "15181E"; WidgetTexto = "FFFFFF"; WidgetOpacidad = 70;
             Widgets = new List<WidgetConf>();
-            Tareas = new List<Tarea>();
+            Tareas = new List<Tarea>(); Equipos = new List<EquipoConf>();
             Notas = ""; GitHub = ""; HoraDia = 7; HoraNoche = 20;
             Perfiles = new List<Perfil>();
             InicioUsos = new Dictionary<string, int>();
@@ -153,6 +161,7 @@ namespace HKTDesk
             A = Leer<Ajustes>(ArchAjustes) ?? new Ajustes();
             if (A.Widgets == null) A.Widgets = new List<WidgetConf>();
             if (A.Tareas == null) A.Tareas = new List<Tarea>();
+            if (A.Equipos == null) A.Equipos = new List<EquipoConf>();
             if (A.Perfiles == null) A.Perfiles = new List<Perfil>();
             if (A.InicioUsos == null) A.InicioUsos = new Dictionary<string, int>();
             Originales = Leer<List<Original>>(ArchOriginal) ?? new List<Original>();

@@ -18,7 +18,7 @@ using Microsoft.Win32;
 using WF = System.Windows.Forms;
 
 [assembly: AssemblyTitle("HKT Desk")]
-[assembly: AssemblyVersion("1.6.0.0")]
+[assembly: AssemblyVersion("1.7.0.0")]
 
 namespace HKTDesk
 {
@@ -109,7 +109,7 @@ namespace HKTDesk
             VidrioBarra.Actualizar();
             Widget.AbrirGuardados();
             Inicio.Activar(a.InicioMac);
-            Isla.Activar(a.Isla);
+            Isla.Activar(a.Isla); Conexiones.Activar(a.Esquina);
             Genio.Activar(a.Genio);
             for (int i = 0; i < Perfiles.Maximo; i++) RegisterHotKey(h, 100 + i, 0x4003, (uint)('1' + i)); // Ctrl+Alt+1 a 9
             horario.Tick += delegate { RevisarHorario(); };
@@ -133,7 +133,7 @@ namespace HKTDesk
             Ventanas.Soltar();
             VidrioBarra.Cerrar();
             Inicio.Activar(false);
-            Isla.Activar(false);
+            Isla.Activar(false); Conexiones.Activar(false);
             Genio.Activar(false);
             foreach (var w in Widget.Abiertos.ToList()) w.Close();
             bandeja.Dispose();
@@ -475,17 +475,12 @@ namespace HKTDesk
             Fila(p, "Usuario de GitHub", "Para el widget GitHub. Solo consulta repositorios públicos.", gh);
             Grupo(p, null);
             Fila(p, "Isla de arriba", "Una isla negra en el borde de la pantalla con tu uso de Claude, la música, el procesador y la hora. Pasa el mouse para ver el detalle.", Interruptor(a.Isla, v => { a.Isla = v; Datos.Guardar(); Isla.Activar(v); if (v) Isla.Mostrar(); }));
+            Fila(p, "Dispositivos en la esquina", "Deja el mouse un momento en la esquina superior derecha para ver lo que tienes conectado, su batería y conectar algo nuevo por Bluetooth.", Interruptor(a.Esquina, v => { a.Esquina = v; Datos.Guardar(); Conexiones.Activar(v); if (v) Conexiones.Mostrar(); }));
             Grupo(p, "Aspecto");
             FilaColor(p, "Color de fondo", a.WidgetFondo, false, c => { a.WidgetFondo = c; Widget.Repintar(); Datos.Guardar(); PintarGaleria(300); });
             FilaColor(p, "Color del texto", a.WidgetTexto, false, c => { a.WidgetTexto = c; Widget.Repintar(); Datos.Guardar(); PintarGaleria(300); });
             Fila(p, "Opacidad del fondo", null, Deslizador(0, 100, a.WidgetOpacidad, " %", v => { a.WidgetOpacidad = v; Widget.Repintar(); Datos.Guardar(); PintarGaleria(300); }));
             Fila(p, "Fijar en su lugar", "Evita moverlos o cambiar su tamaño sin querer.", Interruptor(a.WidgetFijos, v => { a.WidgetFijos = v; Datos.Guardar(); }));
-            foreach (var w0 in Widget.Abiertos.Where(x => x.Conf.Tipo == "Reloj" || x.Conf.Tipo == "Música"))
-            {
-                var uno = w0;
-                bool esReloj = uno.Conf.Tipo == "Reloj";
-                Fila(p, esReloj ? "Diseño del reloj" : "Diseño de la música", null, Lista(esReloj ? new[] { "Digital", "Análogo" } : new[] { "Pelota", "Vinilo" }, uno.Conf.Estilo == null ? 0 : 1, i => uno.Estilar(i == 0 ? null : esReloj ? "analogo" : "vinilo")));
-            }
             bool nuevo = true;
             var musica = Widget.Abiertos.FirstOrDefault(x => x.Conf.Tipo == "Música");
             if (musica != null)
@@ -507,7 +502,10 @@ namespace HKTDesk
             {
                 var uno = x;
                 if (nuevo) { Grupo(p, "En el escritorio"); nuevo = false; }
-                Fila(p, x.Conf.Tipo, null, Boton("Quitar", uno.Quitar));
+                var bs = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                var ed = Boton("Personalizar…", () => Personalizar(uno)); ed.Margin = new Thickness(0, 0, 6, 0);
+                bs.Children.Add(ed); bs.Children.Add(Boton("Quitar", uno.Quitar));
+                Fila(p, x.Conf.Tipo, null, bs);
             }
             return p;
         }
@@ -543,7 +541,7 @@ namespace HKTDesk
             Ventanas.Aplicar();
             VidrioBarra.Actualizar();
             Widget.Recargar();
-            Isla.Activar(a.Isla); Genio.Activar(a.Genio);
+            Isla.Activar(a.Isla); Conexiones.Activar(a.Esquina); Genio.Activar(a.Genio);
             Hacer("perfil", () => { Perfiles.AplicarSistema(p); return "Perfil " + p.Nombre + " aplicado"; });
             RevisarHorario();
             Ir(actual);
@@ -592,7 +590,7 @@ namespace HKTDesk
         {
             Widget.QuitarTodos();
             a.InicioMac = false; Inicio.Activar(false);
-            a.Isla = a.Genio = false; Isla.Activar(false); Genio.Activar(false);
+            a.Isla = a.Genio = a.Esquina = false; Isla.Activar(false); Conexiones.Activar(false); Genio.Activar(false);
             a.ColoresAntes = null;
             a.VentanasActivas = false; Ventanas.Aplicar();
             a.VentanaTitulo = a.VentanaTexto = a.VentanaBorde = ""; a.VentanaEsquinas = 0;

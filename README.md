@@ -52,6 +52,20 @@ La barra de tareas puede ser transparente, de color o de vidrio, y flotar como u
 
 Tu uso de Claude, la música, el procesador y la hora en el borde de la pantalla. Pasa el mouse y se abre con el detalle. En pantalla completa se esconde.
 
+## Tus dispositivos, en la esquina
+
+<img src="docs/dispositivos.png" alt="Panel con un mouse, un teclado y unos audífonos, con la batería de cada uno" width="348" align="right">
+
+Deja el mouse un momento en la **esquina superior derecha** y aparece lo que tienes conectado: mouse, teclados, audífonos, micrófonos y controles.
+
+- **Batería** de los Logitech inalámbricos compatibles y de los aparatos Bluetooth que la informan a Windows.
+- **Conectar algo nuevo** por Bluetooth. Lo que va por cable o receptor USB aparece solo.
+- **A tu manera:** cambia el nombre, el tipo o pon la foto real de cada uno.
+
+Se activa en Ajustes, en Widgets. No aparece con un juego o video en pantalla completa.
+
+<br clear="right">
+
 ## Widgets con vida
 
 <img src="docs/escritorio.png" alt="Widgets de reloj análogo, sistema, música, notas y calendario" width="100%">
@@ -62,10 +76,16 @@ Arrástralos y se acomodan solos, siempre alineados. Tira de una esquina para ca
 
 | Para | Widgets |
 | :-- | :-- |
-| **El día** | Reloj digital o análogo, calendario, clima, horas del mundo, año |
+| **El día** | Reloj digital, apilado o análogo, calendario, clima, horas del mundo, año |
 | **Organizarte** | Tareas, notas, temporizador, cuenta regresiva |
 | **Tu equipo** | Sistema, velocidad de red, uso de Claude |
-| **Lo tuyo** | Música con pelota o vinilo, foto, GitHub |
+| **Lo tuyo** | Música con pelota, vinilo o tarjeta, letra de canciones, foto, GitHub |
+
+<img src="docs/letra.png" alt="Reloj apilado, letra de una canción y tarjeta de música con carátula grande" width="100%">
+
+- **La letra de lo que suena**, línea por línea y a su ritmo, moderna o manuscrita.
+- **Música en tarjeta**, con carátula grande, progreso, aleatorio y repetir.
+- **Personaliza cada widget** con clic derecho: diseño, color, tipografía, fondo y tamaño.
 
 En la galería ves cada uno **tal como queda, con tus colores**, antes de agregarlo.
 
@@ -141,7 +161,7 @@ Tus ajustes, notas y tareas quedan en la carpeta `datos`, en tu equipo.
 - **Música:** el audio se analiza en memoria. No se graba ni se envía.
 - **Uso de Claude:** sale de `plan-usage-history.json`, un archivo que la app de Claude para Windows guarda en tu equipo. No se leen claves ni conversaciones.
 - **Inicio:** escucha la tecla Windows y el clic en el botón Inicio. No registra lo que escribes.
-- **Internet:** solo lo consultan dos widgets, y solo si los agregas. GitHub pide a `api.github.com` los repositorios públicos del usuario que escribas, cada 15 minutos. Clima envía a [Open-Meteo](https://open-meteo.com/) la ciudad que escribas y pide el pronóstico cada 30 minutos.
+- **Internet:** solo lo consultan tres widgets, y solo si los agregas. GitHub pide a `api.github.com` los repositorios públicos del usuario que escribas, cada 15 minutos. Clima envía a [Open-Meteo](https://open-meteo.com/) la ciudad que escribas y pide el pronóstico cada 30 minutos. Letra envía a [LRCLIB](https://lrclib.net/) el título y el artista de lo que suena.
 
 </details>
 
@@ -179,8 +199,8 @@ El programa queda en `HKTDesk\HKTDesk.exe`. Con `compilar.cmd /exe` se recompila
 
 ## Inspiración
 
-La ola, el efecto genio y la isla toman ideas de [Muelle](https://github.com/crafter-station/Muelle). Los colores del fondo y los diseños de widgets, de [Norbanner](https://github.com/NobodyNot543/Norbanner). El código de HKT Desk está escrito desde cero.
+La ola, el efecto genio y la isla toman ideas de [Muelle](https://github.com/crafter-station/Muelle). Los colores del fondo, el reloj apilado, la letra, la tarjeta de música y el editor de widgets, de [Norbanner](https://github.com/NobodyNot543/Norbanner). El código de HKT Desk está escrito desde cero.
 
-Pronóstico: [Open-Meteo.com](https://open-meteo.com/), con licencia CC BY 4.0. Su servicio gratuito es para uso no comercial.
+Pronóstico: [Open-Meteo.com](https://open-meteo.com/), con licencia CC BY 4.0. Su servicio gratuito es para uso no comercial. Letras: [LRCLIB](https://lrclib.net/). Tipografía: [Rubik](https://github.com/googlefonts/rubik), con licencia SIL Open Font 1.1.
 
 <div align="center"><sub>Imágenes hechas con las piezas de la propia app y datos de muestra. HKT Desk no tiene relación con Apple, Microsoft ni Anthropic.</sub></div>

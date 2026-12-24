@@ -36,7 +36,14 @@ namespace HKTDesk
         public string Titulo = "", Artista = "";
         public bool Sonando, HaySesion;
         public BitmapSource Caratula;
+        public bool Azar, PuedeAzar, PuedeRepetir;
+        public int Repite; // 0 no, 1 la canción, 2 la lista
+        public double Duracion;
         string vista;
+        double desde; DateTime medido; TimeSpan cruda; DateTimeOffset sello;
+
+        /// Segundos que van de la canción. Los programas avisan de vez en cuando; entremedio se calcula.
+        public double Posicion { get { double s = Sonando ? desde + (DateTime.UtcNow - medido).TotalSeconds : desde; return Duracion > 0 ? Math.Min(Duracion, s) : s; } }
         int intentos;
 
         /// Devuelve true si cambió la canción o su carátula.
@@ -48,13 +55,27 @@ namespace HKTDesk
             if (sesion == null)
             {
                 bool habia = vista != null;
-                vista = null; Titulo = Artista = ""; Caratula = null; Sonando = false;
+                vista = null; Titulo = Artista = ""; Caratula = null; Sonando = false; Duracion = desde = 0;
                 return habia;
             }
-            Sonando = sesion.GetPlaybackInfo().PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+            double iba = Posicion;
+            var info = sesion.GetPlaybackInfo();
+            Sonando = info.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+            Azar = info.IsShuffleActive == true; PuedeAzar = info.Controls.IsShuffleEnabled; PuedeRepetir = info.Controls.IsRepeatEnabled;
+            Repite = info.AutoRepeatMode == null ? 0 : (int)info.AutoRepeatMode.Value;
             var p = await sesion.TryGetMediaPropertiesAsync().Tarea();
             string clave = sesion.SourceAppUserModelId + "|" + p.Title + "|" + p.Artist;
             bool nueva = clave != vista;
+            var l = sesion.GetTimelineProperties();
+            Duracion = (l.EndTime - l.StartTime).TotalSeconds;
+            if (l.Position != cruda || l.LastUpdatedTime != sello)
+            {
+                cruda = l.Position; sello = l.LastUpdatedTime;
+                double edad = (DateTimeOffset.UtcNow - sello).TotalSeconds;
+                desde = (cruda - l.StartTime).TotalSeconds + (Sonando && edad > 0 && edad < 3600 ? edad : 0);
+            }
+            else desde = nueva ? 0 : iba;
+            medido = DateTime.UtcNow;
             if (nueva) { vista = clave; Titulo = p.Title; Artista = p.Artist; Caratula = null; intentos = 0; }
             // La carátula suele llegar un poco después que el título.
             if (Caratula == null && p.Thumbnail != null && intentos++ < 8)
@@ -109,6 +130,9 @@ namespace HKTDesk
         }
 
         public async Task Alternar() { if (sesion != null) await sesion.TryTogglePlayPauseAsync().Tarea(); }
+        public async Task Mezclar() { if (sesion != null) await sesion.TryChangeShuffleActiveAsync(!Azar).Tarea(); }
+        public async Task Repetir() { if (sesion != null) await sesion.TryChangeAutoRepeatModeAsync((Windows.Media.MediaPlaybackAutoRepeatMode)(Repite == 0 ? 2 : Repite == 2 ? 1 : 0)).Tarea(); }
+        public async Task Saltar(double s) { if (sesion != null && await sesion.TryChangePlaybackPositionAsync((long)(s * 1e7)).Tarea()) { desde = s; medido = DateTime.UtcNow; } }
         public async Task Siguiente() { if (sesion != null) await sesion.TrySkipNextAsync().Tarea(); }
         public async Task Anterior() { if (sesion != null) await sesion.TrySkipPreviousAsync().Tarea(); }
     }

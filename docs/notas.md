@@ -1,10 +1,14 @@
 ## Novedades
 
-- **Galería de widgets:** ves cada widget tal como queda, con tus colores, antes de agregarlo.
-- **Ocho widgets nuevos:** clima, temporizador, tareas, cuenta regresiva, horas del mundo, año, velocidad de red y uso de Claude.
-- **El reloj análogo y el vinilo** se eligen directo en la galería.
+- **Letra de canciones:** un widget muestra la letra de lo que suena, a su ritmo, moderna o manuscrita.
+- **Música en tarjeta** y **reloj apilado**, dos diseños nuevos.
+- **Personaliza cada widget** con clic derecho: diseño, color, tipografía, fondo y tamaño.
+- **Tus dispositivos en la esquina:** deja el mouse en la esquina superior derecha y ves lo que tienes conectado. Actívalo en Widgets.
+- **Batería** de los Logitech inalámbricos compatibles y de los aparatos Bluetooth que la informan.
+- **Conecta algo nuevo** por Bluetooth desde el mismo panel.
+- **Cambia el nombre, el tipo o la foto** de cada dispositivo.
 
-El widget de clima envía a Open-Meteo la ciudad que escribas. Los demás widgets nuevos no usan ningún servicio de internet.
+El widget de letra envía a LRCLIB el título y el artista de lo que suena. Las letras no siempre existen: dependen de ese servicio.
 
 ## Instalar
 

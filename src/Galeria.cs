@@ -19,6 +19,10 @@ namespace HKTDesk
         static readonly Modelo[] Modelos =
         {
             new Modelo { Tipo = "Reloj", Nombre = "Reloj digital", Detalle = "La hora en grande y la fecha." },
+            new Modelo { Tipo = "Reloj", Estilo = "apilado", Nombre = "Reloj apilado", Detalle = "La hora sobre los minutos, en letra gruesa." },
+            new Modelo { Tipo = "Música", Estilo = "tarjeta", Nombre = "Música, tarjeta", Detalle = "Carátula grande, progreso y controles.", Unico = true },
+            new Modelo { Tipo = "Letra", Nombre = "Letra", Detalle = "La letra de lo que suena, a su ritmo.", Unico = true },
+            new Modelo { Tipo = "Letra", Estilo = "manuscrita", Nombre = "Letra manuscrita", Detalle = "La misma, como escrita a mano.", Unico = true },
             new Modelo { Tipo = "Reloj", Estilo = "analogo", Nombre = "Reloj análogo", Detalle = "Con agujas y segundero." },
             new Modelo { Tipo = "Música", Nombre = "Música", Detalle = "La carátula late con los golpes de bajo.", Unico = true },
             new Modelo { Tipo = "Música", Estilo = "vinilo", Nombre = "Música, vinilo", Detalle = "La carátula gira en un disco.", Unico = true },
@@ -144,7 +148,7 @@ namespace HKTDesk
             return s;
         }
 
-        void Pedir(string titulo, string texto, string accion, string nombre, string valor, Action<string> f)
+        internal void Pedir(string titulo, string texto, string accion, string nombre, string valor, Action<string> f)
         {
             var t = new TextBox { Text = valor, MaxLength = 60 };
             Hoja(titulo, texto, accion, new[] { Campo(nombre, t) }, t, () => t.Text.Trim() == "" ? "Escribe algo para continuar." : null, () => f(t.Text.Trim()));

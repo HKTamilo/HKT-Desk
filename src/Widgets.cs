@@ -52,11 +52,11 @@ namespace HKTDesk
             WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent;
             ShowInTaskbar = false; ShowActivated = false; ResizeMode = ResizeMode.NoResize;
             SizeToContent = SizeToContent.WidthAndHeight;
-            FontFamily = new FontFamily("Segoe UI Variable Display, Segoe UI");
+            FontFamily = Familia(FuenteDe(c));
             Left = c.X; Top = c.Y;
             Content = marco;
             var dentro = (FrameworkElement)Crear();
-            if (c.Tipo != "Foto" && c.Tipo != "Notas" && c.Tipo != "Tareas") dentro.VerticalAlignment = VerticalAlignment.Center;
+            if (c.Tipo != "Foto" && c.Tipo != "Notas" && c.Tipo != "Tareas" && c.Estilo != "tarjeta") dentro.VerticalAlignment = VerticalAlignment.Center;
             var capas = new Grid();
             if (c.Tipo == "Música")
             {
@@ -65,6 +65,8 @@ namespace HKTDesk
                 imagen.Margin = velo.Margin = new Thickness(-p.Left, -p.Top, -p.Right, -p.Bottom);
                 capas.Children.Add(imagen); capas.Children.Add(velo);
             }
+            // Sin fondo, una sombra suave separa el texto de la imagen del escritorio.
+            if (c.Fondo == "ninguno" && c.Tipo != "Foto") dentro.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 12, ShadowDepth = 1, Direction = 270, Opacity = 0.55 };
             capas.Children.Add(dentro);
             capas.Children.Add(CrearEsquina());
             marco.Child = capas;
@@ -105,7 +107,7 @@ namespace HKTDesk
 
         void Aparecer()
         {
-            if (!Animar) return;
+            if (!Animar || rehecho) return;
             var e = new ScaleTransform(1, 1);
             marco.RenderTransformOrigin = new Point(0.5, 0.5);
             marco.RenderTransform = e;
@@ -301,6 +303,7 @@ namespace HKTDesk
         void FondoMusica()
         {
             if (Conf.Tipo != "Música") return;
+            if (Conf.Estilo == "tarjeta" && Conf.Dato == "caratula") { velo.Visibility = Visibility.Collapsed; return; } // la tarjeta saca su propio tono
             BitmapSource b = null;
             try
             {
@@ -377,11 +380,11 @@ namespace HKTDesk
         {
             var f = Rgb(Datos.A.WidgetFondo);
             // Con alfa 0 la ventana dejaría de recibir clics.
-            f.A = (byte)Math.Max(1, Datos.A.WidgetOpacidad * 255 / 100);
-            if (!Datos.A.Vidrio) marco.Background = Hacia(marco.Background, f);
-            Foreground = Hacia(Foreground, Rgb(Datos.A.WidgetTexto));
+            bool vidrio = ConVidrio;
+            f.A = (byte)(Conf.Fondo == "ninguno" ? 1 : Conf.Fondo == "solido" ? 255 : Math.Max(1, Datos.A.WidgetOpacidad * 255 / 100));
+            if (!vidrio) marco.Background = Hacia(marco.Background, f);
+            Foreground = Hacia(Foreground, Rgb(Conf.Color != null && Conf.Estilo != "apilado" && Conf.Estilo != "tarjeta" ? Conf.Color : Datos.A.WidgetTexto));
             marco.LayoutTransform = new ScaleTransform(Conf.Escala, Conf.Escala);
-            bool vidrio = Datos.A.Vidrio;
             marco.CornerRadius = new CornerRadius(vidrio ? HKTDesk.Vidrio.Radio / Conf.Escala : 16);
             // El velo usa el color de fondo elegido, para que el texto se lea sobre cualquier imagen.
             imagen.CornerRadius = velo.CornerRadius = marco.CornerRadius;
@@ -401,14 +404,16 @@ namespace HKTDesk
             Reposar();
         }
 
+        bool ConVidrio { get { return Datos.A.Vidrio && Conf.Fondo == null; } }
+
         void Reposar() { quieto.Stop(); quieto.Start(); }
 
         bool desenfocado;
         void Desenfocar()
         {
             var fuente = PresentationSource.FromVisual(this) as HwndSource;
-            if (fuente == null || !IsVisible || (!Datos.A.Vidrio && !desenfocado)) return;
-            desenfocado = Datos.A.Vidrio;
+            if (fuente == null || !IsVisible || (!ConVidrio && !desenfocado)) return;
+            desenfocado = ConVidrio;
             HKTDesk.Vidrio.Aplicar(fuente.Handle, desenfocado, true);
         }
 
@@ -422,7 +427,11 @@ namespace HKTDesk
                 i.Click += delegate { Conf.Escala = e; Estilo(); Datos.Guardar(); };
                 m.Items.Add(i);
             }
-            var diseños = Conf.Tipo == "Música" ? new[] { "Pelota", null, "Vinilo", "vinilo" } : Conf.Tipo == "Reloj" ? new[] { "Digital", null, "Análogo", "analogo" } : new string[0];
+            m.Items.Insert(0, new Separator());
+            var editar = new MenuItem { Header = "Personalizar…", FontWeight = FontWeights.SemiBold };
+            editar.Click += delegate { Principal.Actual.Personalizar(this); };
+            m.Items.Insert(0, editar);
+            var diseños = Diseños(Conf.Tipo);
             if (diseños.Length > 0) m.Items.Add(new Separator());
             for (int k = 0; k < diseños.Length; k += 2)
             {
@@ -480,7 +489,8 @@ namespace HKTDesk
             {
                 case "Reloj": return CrearReloj();
                 case "Calendario": return CrearCalendario();
-                case "Música": return CrearMusica();
+                case "Música": return Conf.Estilo == "tarjeta" ? CrearTarjeta() : CrearMusica();
+                case "Letra": return CrearLetra();
                 case "Sistema": return CrearSistema();
                 case "Notas": return CrearNotas();
                 case "GitHub": return CrearGitHub();
@@ -501,14 +511,20 @@ namespace HKTDesk
         {
             if (Conf.Estilo == estilo) return;
             Conf.Estilo = estilo;
+            if (Conf.Tipo == "Letra") Conf.Fuente = null;
+            if (estilo == "tarjeta" && Conf.Dato == null) Conf.Dato = "caratula";
             Rehacer();
         }
 
-        void Rehacer()
+        static bool rehaciendo;
+        readonly bool rehecho = rehaciendo; // al editarlo cambia en su sitio, sin volver a aparecer
+
+        internal void Rehacer()
         {
             Abiertos.Remove(this);
+            rehaciendo = true;
+            try { Abrir(Conf); } finally { rehaciendo = false; }
             Close();
-            Abrir(Conf);
             Datos.Guardar();
             if (Cambio != null) Cambio();
         }
@@ -546,15 +562,16 @@ namespace HKTDesk
         UIElement CrearReloj()
         {
             if (Conf.Estilo == "analogo") return CrearAnalogo();
+            if (Conf.Estilo == "apilado") return CrearApilado();
             var p = new StackPanel();
             var h = Texto(64, 1); h.FontWeight = FontWeights.Light;
             Typography.SetNumeralAlignment(h, FontNumeralAlignment.Tabular);
             var f = Texto(16, 0.75);
-            p.Children.Add(h); p.Children.Add(f);
+            p.Children.Add(h); if (!Conf.SinFecha) p.Children.Add(f);
             reloj.Interval = TimeSpan.FromSeconds(1);
             tic = delegate
             {
-                h.Text = DateTime.Now.ToString("HH:mm");
+                h.Text = DateTime.Now.ToString(Conf.Segundos ? "HH:mm:ss" : "HH:mm");
                 f.Text = DateTime.Now.ToString("dddd d 'de' MMMM", Es);
             };
             return p;
@@ -829,7 +846,7 @@ namespace HKTDesk
 
         public static void Agregar(string tipo, string dato, string estilo)
         {
-            var c = new WidgetConf { Tipo = tipo, Dato = dato, Estilo = estilo, Escala = 1 };
+            var c = Nuevo(tipo, dato, estilo);
             Datos.A.Widgets.Add(c);
             Abrir(c);
             Abiertos.Last().Acomodar();
