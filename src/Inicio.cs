@@ -330,6 +330,7 @@ namespace HKTDesk
             cargando = true;
             int lado = (int)Math.Ceiling(A.InicioIcono * 2 * k);
             var propias = new Dictionary<string, string>(A.InicioImagenes);
+            string yo = System.Reflection.Assembly.GetExecutingAssembly().Location;
             var t = new Thread(() =>
             {
                 var l = new List<App>();
@@ -351,7 +352,7 @@ namespace HKTDesk
                         App v;
                         propias.TryGetValue(x.Id, out x.Imagen); x.Lado = lado;
                         if (antes.TryGetValue(x.Id + "|" + x.Nombre, out v) && v.Icono != null && v.Lado == lado && v.Imagen == x.Imagen) x.Icono = v.Icono;
-                        else x.Icono = Achicar(DeArchivo(x.Imagen) ?? Iconos.DeApp(x.Id, 256), lado);
+                        else x.Icono = Achicar(DeArchivo(x.Imagen) ?? (x.Id.Equals(yo, StringComparison.OrdinalIgnoreCase) ? Principal.IconoApp() as BitmapSource : null) ?? Iconos.DeApp(x.Id, 256), lado);
                     }
                 }
                 catch (Exception) { l = null; } // se queda la lista anterior y se reintenta al abrir

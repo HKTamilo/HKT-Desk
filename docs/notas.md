@@ -1,9 +1,9 @@
 ## Novedades
 
-- **Interfaz nueva:** ajustes ordenados por secciones, con barra lateral de vidrio, buscador y tema claro u oscuro según Windows.
-- **Icono nuevo.**
-- **Página General:** abrir con Windows, reiniciar Explorer y restaurar Windows, todo en un lugar.
-- **Estilos a la vista:** se aplican con un clic en su vista previa, y el que está en uso queda marcado.
+- **Efecto genio más liso:** bordes suavizados, sin cuadraditos, y con más cuadros por segundo.
+- **Botones de Windows:** minimizar, maximizar y cerrar vuelven a la derecha, como en cualquier ventana. Al pasar por maximizar, Windows ofrece sus diseños para acomodarla.
+- **Icono al día:** la barra de tareas y el Inicio muestran el icono nuevo también al actualizar desde una versión anterior.
+- **Se quitó** la elevación de los iconos del escritorio al pasar el mouse, porque fallaba. La de la barra de tareas sigue igual.
 
 ## Instalar
 

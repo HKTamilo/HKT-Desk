@@ -79,7 +79,7 @@ namespace HKTDesk
             var lado = new DockPanel { Margin = new Thickness(10, 0, 10, 10) };
             var arriba = new StackPanel();
             DockPanel.SetDock(arriba, Dock.Top);
-            arriba.Children.Add(Semaforo());
+            arriba.Children.Add(Rotulo());
             buscador = new TextBox { Style = (Style)Resources["Buscador"], Tag = "Buscar", Margin = new Thickness(0, 0, 0, 10) };
             AutomationProperties.SetName(buscador, "Buscar una opción");
             WindowChrome.SetIsHitTestVisibleInChrome(buscador, true);
@@ -131,6 +131,10 @@ namespace HKTDesk
             Grid.SetColumn(cuerpo, 1);
             raiz.Children.Add(cuerpo);
 
+            var control = Control();
+            Grid.SetColumn(control, 1);
+            raiz.Children.Add(control);
+
             aviso = new TextBlock { FontSize = 13, TextWrapping = TextWrapping.Wrap, MaxWidth = 460 };
             pildora = new Border
             {
@@ -169,23 +173,79 @@ namespace HKTDesk
         void Encajar()
         {
             if (raiz != null) raiz.Margin = new Thickness(WindowState == WindowState.Maximized ? 8 : 0);
+            if (ampliar == null) return;
+            ampliar.Content = WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
+            AutomationProperties.SetName(ampliar, WindowState == WindowState.Maximized ? "Restaurar" : "Maximizar");
         }
 
-        UIElement Semaforo()
+        UIElement Rotulo()
         {
-            var p = new StackPanel { Orientation = Orientation.Horizontal, Height = 46, Margin = new Thickness(7, 0, 0, 0), Background = Brushes.Transparent, HorizontalAlignment = HorizontalAlignment.Left };
-            Action<string, string, string, Action> b = (nombre, color, dibujo, f) =>
+            var p = new StackPanel { Orientation = Orientation.Horizontal, Height = 46, Margin = new Thickness(9, 0, 0, 0) };
+            p.Children.Add(Logo(18, new Thickness(0)));
+            p.Children.Add(new TextBlock { Text = "HKT Desk", FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(9, 0, 0, 1) });
+            return p;
+        }
+
+        /// Minimizar, maximizar y cerrar, con el tamaño y el lugar de Windows 11.
+        UIElement Control()
+        {
+            var p = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
+            Func<string, string, string, Action, Button> b = (nombre, glifo, estilo, f) =>
             {
-                var x = new Button { Style = (Style)Resources["Semaforo"], Background = new SolidColorBrush(Widget.Rgb(color)), Tag = Geometry.Parse(dibujo), ToolTip = nombre };
+                var x = new Button { Style = (Style)Resources[estilo], Content = glifo };
                 AutomationProperties.SetName(x, nombre);
                 WindowChrome.SetIsHitTestVisibleInChrome(x, true);
                 x.Click += delegate { f(); };
                 p.Children.Add(x);
+                return x;
             };
-            b("Cerrar", "FF5F57", "M0,0 L6,6 M6,0 L0,6", Close);
-            b("Minimizar", "FEBC2E", "M0,3 L7,3", () => WindowState = WindowState.Minimized);
-            b("Maximizar o restaurar", "28C840", "M3.5,0 L3.5,7 M0,3.5 L7,3.5", () => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized);
+            b("Minimizar", "\uE921", "Control", () => WindowState = WindowState.Minimized).ToolTip = "Minimizar";
+            ampliar = b("Maximizar", "\uE922", "Control", Ampliar);
+            b("Cerrar", "\uE8BB", "ControlCerrar", Close).ToolTip = "Cerrar";
             return p;
+        }
+
+        Button ampliar;
+        void Ampliar() { WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized; }
+
+        [StructLayout(LayoutKind.Sequential)] struct Seguimiento { public int Tam, Que; public IntPtr H; public int Espera; }
+        [DllImport("user32")] static extern bool TrackMouseEvent(ref Seguimiento s);
+
+        /// Le dice a Windows cuál es el botón de maximizar. Así, al pasar el mouse, ofrece los diseños para acomodar ventanas.
+        IntPtr Botones(IntPtr h, int m, IntPtr w, IntPtr l, ref bool listo)
+        {
+            const int Maximo = 9; // HTMAXBUTTON
+            if (ampliar == null) return IntPtr.Zero;
+            if (m == 0x84) // WM_NCHITTEST
+            {
+                if (!ampliar.IsEnabled || !ampliar.IsVisible) return IntPtr.Zero;
+                int xy = unchecked((int)l.ToInt64());
+                var p = ampliar.PointFromScreen(new Point((short)(xy & 0xFFFF), (short)(xy >> 16)));
+                double borde = WindowState == WindowState.Maximized ? -8 : 6; // arriba queda sitio para cambiar el tamaño
+                if (p.X < 0 || p.X >= ampliar.ActualWidth || p.Y < borde || p.Y >= ampliar.ActualHeight) return IntPtr.Zero;
+                listo = true;
+                return new IntPtr(Maximo);
+            }
+            if (m == 0xA0) // WM_NCMOUSEMOVE
+            {
+                bool si = w.ToInt32() == Maximo;
+                if (si && ampliar.Tag == null)
+                {
+                    var s = new Seguimiento { Tam = Marshal.SizeOf(typeof(Seguimiento)), Que = 0x12, H = h }; // avisar al salir
+                    TrackMouseEvent(ref s);
+                    ampliar.Tag = "sobre";
+                }
+                else if (!si) ampliar.Tag = null;
+            }
+            else if (m == 0x2A2 || m == 0x200) ampliar.Tag = null;
+            else if (m == 0xA1 && w.ToInt32() == Maximo) { ampliar.Tag = "abajo"; listo = true; }
+            else if (m == 0xA2 && w.ToInt32() == Maximo)
+            {
+                bool si = (string)ampliar.Tag == "abajo";
+                ampliar.Tag = null; listo = true;
+                if (si) Ampliar();
+            }
+            return IntPtr.Zero;
         }
 
         static Border Ficha(string glifo, string color, double lado)
@@ -490,14 +550,16 @@ namespace HKTDesk
         }
 
         static ImageSource iconoApp;
-        static ImageSource IconoApp()
+        internal static ImageSource IconoApp()
         {
             if (iconoApp != null) return iconoApp;
             using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("icono.ico"))
             {
                 if (s == null) return null;
                 var d = new IconBitmapDecoder(s, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
-                return iconoApp = d.Frames.OrderByDescending(x => x.PixelWidth).First();
+                var f = d.Frames.OrderByDescending(x => x.PixelWidth).First();
+                if (f.CanFreeze) f.Freeze(); // también lo usa el hilo que carga el Inicio
+                return iconoApp = f;
             }
         }
 
@@ -568,13 +630,26 @@ namespace HKTDesk
       <ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='Opacity' Value='0.9'/></Trigger><Trigger Property='IsPressed' Value='True'><Setter TargetName='b' Property='Opacity' Value='0.65'/></Trigger></ControlTemplate.Triggers>
     </ControlTemplate></Setter.Value></Setter>
   </Style>
-  <Style x:Key='Semaforo' TargetType='Button'>
-    <Setter Property='Width' Value='20'/><Setter Property='Height' Value='24'/><Setter Property='FocusVisualStyle' Value='{StaticResource Foco}'/>
+  <Style x:Key='Control' TargetType='Button'>
+    <Setter Property='Width' Value='46'/><Setter Property='Height' Value='32'/><Setter Property='Foreground' Value='{StaticResource Texto}'/><Setter Property='FontFamily' Value='Segoe Fluent Icons, Segoe MDL2 Assets'/><Setter Property='FontSize' Value='10'/><Setter Property='Focusable' Value='False'/>
     <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Button'>
-      <Grid Background='Transparent'><Border x:Name='b' Width='13' Height='13' CornerRadius='6.5' Background='{TemplateBinding Background}' BorderBrush='#24000000' BorderThickness='1'/>
-      <Path x:Name='d' Data='{Binding Tag,RelativeSource={RelativeSource TemplatedParent}}' Stroke='#99000000' StrokeThickness='1.3' HorizontalAlignment='Center' VerticalAlignment='Center' Opacity='0'/></Grid>
-      <ControlTemplate.Triggers><DataTrigger Binding='{Binding IsMouseOver,RelativeSource={RelativeSource AncestorType=StackPanel}}' Value='True'><Setter TargetName='d' Property='Opacity' Value='1'/></DataTrigger>
-      <Trigger Property='IsPressed' Value='True'><Setter TargetName='b' Property='Opacity' Value='0.7'/></Trigger></ControlTemplate.Triggers>
+      <Border x:Name='b' Background='Transparent'><ContentPresenter x:Name='c' HorizontalAlignment='Center' VerticalAlignment='Center'/></Border>
+      <ControlTemplate.Triggers><DataTrigger Binding='{Binding IsActive,RelativeSource={RelativeSource AncestorType=Window}}' Value='False'><Setter TargetName='c' Property='Opacity' Value='0.45'/></DataTrigger>
+      <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='Background' Value='#1A808080'/><Setter TargetName='c' Property='Opacity' Value='1'/></Trigger>
+      <Trigger Property='Tag' Value='sobre'><Setter TargetName='b' Property='Background' Value='#1A808080'/><Setter TargetName='c' Property='Opacity' Value='1'/></Trigger>
+      <Trigger Property='IsPressed' Value='True'><Setter TargetName='b' Property='Background' Value='#33808080'/><Setter TargetName='c' Property='Opacity' Value='1'/></Trigger>
+      <Trigger Property='Tag' Value='abajo'><Setter TargetName='b' Property='Background' Value='#33808080'/><Setter TargetName='c' Property='Opacity' Value='1'/></Trigger>
+</ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key='ControlCerrar' TargetType='Button'>
+    <Setter Property='Width' Value='46'/><Setter Property='Height' Value='32'/><Setter Property='Foreground' Value='{StaticResource Texto}'/><Setter Property='FontFamily' Value='Segoe Fluent Icons, Segoe MDL2 Assets'/><Setter Property='FontSize' Value='10'/><Setter Property='Focusable' Value='False'/>
+    <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Button'>
+      <Border x:Name='b' Background='Transparent'><ContentPresenter x:Name='c' HorizontalAlignment='Center' VerticalAlignment='Center'/></Border>
+      <ControlTemplate.Triggers><DataTrigger Binding='{Binding IsActive,RelativeSource={RelativeSource AncestorType=Window}}' Value='False'><Setter TargetName='c' Property='Opacity' Value='0.45'/></DataTrigger>
+      <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='Background' Value='#C42B1C'/><Setter TargetName='c' Property='Opacity' Value='1'/><Setter Property='Foreground' Value='White'/></Trigger>
+      <Trigger Property='IsPressed' Value='True'><Setter TargetName='b' Property='Background' Value='#C83C2F'/><Setter TargetName='c' Property='Opacity' Value='1'/><Setter Property='Foreground' Value='White'/></Trigger>
+</ControlTemplate.Triggers>
     </ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style x:Key='Tarjeta' TargetType='Button'>

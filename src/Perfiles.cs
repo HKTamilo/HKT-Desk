@@ -22,7 +22,7 @@ namespace HKTDesk
     public static class Perfiles
     {
         public const int Maximo = 9; // uno por tecla numérica
-        static readonly string[] Propios = { "Perfiles", "Notas", "GitHub", "TemaAuto", "HoraDia", "HoraNoche", "ColoresAntes", "AccesoDe" };
+        static readonly string[] Propios = { "Perfiles", "Notas", "GitHub", "TemaAuto", "HoraDia", "HoraNoche", "ColoresAntes", "AccesoDe", "IconoDe" };
 
         static IEnumerable<PropertyInfo> Campos()
         {

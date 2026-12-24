@@ -111,9 +111,8 @@ Todo está ordenado por secciones y tiene buscador. La ventana sigue tu tema cla
 No. Tampoco usa drivers.
 
 - **Barra de tareas:** `src/barra.cpp` es una DLL que Explorer carga mediante la API de diagnóstico XAML de Windows. Es una vía pensada para herramientas de desarrollo: una actualización de Windows puede dejarla sin efecto, y un antivirus podría avisar.
-- **Efecto genio:** el compositor de Windows dibuja la ventana en franjas. No carga nada en otros programas.
+- **Efecto genio:** toma una imagen de la ventana al minimizarla y la deforma en memoria. No la guarda ni carga nada en otros programas.
 - **Ventanas:** usa atributos de DWM. El cambio dura mientras HKT Desk esté abierto.
-- **Iconos del escritorio:** dibuja encima una copia que se eleva y deja pasar los clics.
 - **Lo demás:** usa el registro del usuario y las API del escritorio.
 
 </details>

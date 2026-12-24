@@ -18,7 +18,7 @@ using Microsoft.Win32;
 using WF = System.Windows.Forms;
 
 [assembly: AssemblyTitle("HKT Desk")]
-[assembly: AssemblyVersion("1.5.0.0")]
+[assembly: AssemblyVersion("1.5.1.0")]
 
 namespace HKTDesk
 {
@@ -73,8 +73,10 @@ namespace HKTDesk
             FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"); FontSize = 13.5;
             UseLayoutRounding = true;
             System.Windows.Shell.WindowChrome.SetWindowChrome(this, new System.Windows.Shell.WindowChrome { CaptionHeight = 50, GlassFrameThickness = new Thickness(-1), ResizeBorderThickness = new Thickness(6), CornerRadius = new CornerRadius(0), UseAeroCaptionButtons = false });
+            SourceInitialized += delegate { HwndSource.FromHwnd(new WindowInteropHelper(this).Handle).AddHook(Botones); }; // después de WindowChrome: responde primero el último en llegar
             finAviso.Tick += delegate { finAviso.Stop(); pildora.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, TimeSpan.FromMilliseconds(Widget.Animar ? 260 : 1))); };
             StateChanged += delegate { Encajar(); };
+            Icon = IconoApp(); // propio: el que entrega Windows puede ser el de una versión anterior
             Armar();
 
             Widget.Cambio += delegate { if (actual == 6) Ir(6); };
@@ -106,7 +108,6 @@ namespace HKTDesk
             if (a.VentanasActivas) Ventanas.Aplicar();
             VidrioBarra.Actualizar();
             Widget.AbrirGuardados();
-            Escritorio.Activar(a.EscritorioEleva);
             Inicio.Activar(a.InicioMac);
             Isla.Activar(a.Isla);
             Genio.Activar(a.Genio);
@@ -131,7 +132,6 @@ namespace HKTDesk
             Datos.Guardar();
             Ventanas.Soltar();
             VidrioBarra.Cerrar();
-            Escritorio.Activar(false);
             Inicio.Activar(false);
             Isla.Activar(false);
             Genio.Activar(false);
@@ -404,7 +404,6 @@ namespace HKTDesk
             int tam = 48; bool vis = true;
             try { tam = Iconos.Tamaño; vis = Iconos.Visibles; } catch (Exception e) { Aviso("No pude leer el escritorio: " + e.Message, true); }
             Fila(p, "Mostrar iconos del escritorio", null, Interruptor(vis, v => Hacer("vis", () => { Iconos.Mostrar(v); return v ? "Iconos visibles" : "Iconos ocultos"; })));
-            Fila(p, "Elevar al pasar el mouse", "Los iconos del escritorio crecen y se levantan un poco. Funciona mientras HKT Desk esté abierto.", Interruptor(a.EscritorioEleva, v => { a.EscritorioEleva = v; Datos.Guardar(); Escritorio.Activar(v); Aviso(v ? "Los iconos del escritorio se elevan" : "Iconos del escritorio sin animación", false); }));
             Fila(p, "Tamaño en el escritorio", null, Deslizador(24, 192, Math.Max(24, Math.Min(192, tam)), " px", v => Hacer("tam", () => { Iconos.CambiarTamaño(v); return "Iconos de " + v + " px"; })));
             Grupo(p, "Cambiar un icono");
             Fila(p, "Otra carpeta", "Cualquier carpeta del equipo.", Boton("Elegir carpeta…", () =>
@@ -560,7 +559,6 @@ namespace HKTDesk
             Ventanas.Aplicar();
             VidrioBarra.Actualizar();
             Widget.Recargar();
-            Escritorio.Activar(a.EscritorioEleva);
             Isla.Activar(a.Isla); Genio.Activar(a.Genio);
             Hacer("perfil", () => { Perfiles.AplicarSistema(p); return "Perfil " + p.Nombre + " aplicado"; });
             RevisarHorario();
@@ -609,7 +607,6 @@ namespace HKTDesk
         void RestaurarYa()
         {
             Widget.QuitarTodos();
-            a.EscritorioEleva = false; Escritorio.Activar(false);
             a.InicioMac = false; Inicio.Activar(false);
             a.Isla = a.Genio = false; Isla.Activar(false); Genio.Activar(false);
             a.ColoresAntes = null;

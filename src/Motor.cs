@@ -34,9 +34,9 @@ namespace HKTDesk
         public int BarraMargen { get; set; }
         public bool IconosElevan { get; set; }
         public bool IconosOla { get; set; }   // los vecinos también crecen
-        public bool EscritorioEleva { get; set; }
         public bool Isla { get; set; }
         public bool Genio { get; set; }
+        public string IconoDe { get; set; } // versión con la que Windows refrescó el icono del programa
         public string AccesoDe { get; set; } // programa al que apunta el acceso del menú Inicio
 
         /// Menú Inicio propio, y cuántas veces se abrió cada aplicación desde él.
@@ -223,6 +223,8 @@ namespace HKTDesk
         static extern IntPtr SHAppBarMessage(uint m, ref AppBar d);
         [DllImport("shell32")]
         static extern void SHChangeNotify(int e, uint f, IntPtr a, IntPtr b);
+        [DllImport("shell32.dll", EntryPoint = "SHChangeNotify", CharSet = CharSet.Unicode)]
+        static extern void SHChangeNotifyRuta(int e, uint f, string a, IntPtr b);
         [DllImport("uxtheme", EntryPoint = "GetUserColorPreference")]
         static extern int LeerAcento(out Acento a, bool recargar);
         [DllImport("uxtheme", EntryPoint = "#122")]
@@ -239,6 +241,7 @@ namespace HKTDesk
             SendMessageTimeout(new IntPtr(0xFFFF), 0x1A, IntPtr.Zero, tema, 2, 150, out r);
         }
 
+        public static void RefrescarIcono(string ruta) { SHChangeNotifyRuta(0x2000, 5, ruta, IntPtr.Zero); } // SHCNE_UPDATEITEM
         public static void RefrescarIconos() { SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero); }
 
         // ---------- tema ----------
@@ -458,8 +461,18 @@ namespace HKTDesk
         public static void RegistrarApp()
         {
             string exe = System.Reflection.Assembly.GetExecutingAssembly().Location;
+            string lnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "HKT Desk.lnk");
+            string version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString();
+            if (version != Datos.A.IconoDe) // al actualizar, Windows sigue mostrando el icono guardado hasta que se le avisa
+            {
+                Sistema.RefrescarIcono(exe);
+                if (File.Exists(lnk)) Sistema.RefrescarIcono(lnk);
+                Sistema.RefrescarIconos();
+                Datos.A.IconoDe = version;
+                Datos.Guardar();
+            }
             if (exe.Equals(Datos.A.AccesoDe, StringComparison.OrdinalIgnoreCase)) return;
-            dynamic a = Acceso(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "HKT Desk.lnk"));
+            dynamic a = Acceso(lnk);
             a.TargetPath = exe;
             a.WorkingDirectory = Path.GetDirectoryName(exe);
             a.IconLocation = exe + ",0";
@@ -621,52 +634,11 @@ namespace HKTDesk
             return (IVista2)vista;
         }
 
-        // ---------- lectura para la animación ----------
-        public class Lectura { public int Tamaño; public List<System.Drawing.Point> Puntos = new List<System.Drawing.Point>(); }
-
-        /// La lista de iconos, o cero si están ocultos.
-        public static IntPtr Lista()
-        {
-            IntPtr l = FindWindowEx(Vista(), IntPtr.Zero, "SysListView32", null);
-            return IsWindowVisible(l) ? l : IntPtr.Zero;
-        }
-
-        [ThreadStatic] static IVista2 vista;
-
-        public static Lectura Leer()
-        {
-            var r = new Lectura();
-            int n, modo;
-            try { vista = vista ?? VistaCom(); vista.ItemCount(2, out n); }
-            catch (Exception) { vista = null; throw; }
-            vista.GetViewModeAndIconSize(out modo, out r.Tamaño);
-            for (int i = 0; i < n; i++)
-            {
-                IntPtr id;
-                System.Drawing.Point p;
-                vista.Item(i, out id);
-                try { vista.GetItemPosition(id, out p); } finally { Marshal.FreeCoTaskMem(id); }
-                p.Offset(0, 5); // la lista deja ese margen sobre el dibujo
-                r.Puntos.Add(p);
-            }
-            return r;
-        }
-
+        // ---------- imágenes de los iconos ----------
         [ComImport, Guid("BCC18B79-BA16-442F-80C4-8A59C30C463B"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         interface IFabricaImagen { [PreserveSig] int GetImage(System.Drawing.Size t, int flags, out IntPtr hbm); }
-        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-        struct InfoArchivo
-        {
-            public IntPtr Icono; public int Indice; public uint Atributos;
-            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string Nombre;
-            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 80)] public string Tipo;
-        }
         [StructLayout(LayoutKind.Sequential)]
         struct MapaBits { public int Tipo, Ancho, Alto, Fila; public short Planos, Bits; public IntPtr Datos; }
-        [DllImport("shell32", CharSet = CharSet.Unicode)] static extern IntPtr SHGetFileInfo(IntPtr pidl, uint a, ref InfoArchivo i, int n, uint f);
-        [DllImport("shell32")] static extern int SHGetImageList(int cual, ref Guid id, out IntPtr l);
-        [DllImport("comctl32")] static extern IntPtr ImageList_GetIcon(IntPtr l, int i, int f);
-        [DllImport("user32")] static extern bool DestroyIcon(IntPtr h);
         [DllImport("gdi32")] static extern int GetObject(IntPtr h, int n, out MapaBits b);
         [DllImport("gdi32")] static extern bool DeleteObject(IntPtr h);
         [StructLayout(LayoutKind.Sequential)]
@@ -674,32 +646,6 @@ namespace HKTDesk
         [DllImport("gdi32")] static extern int GetDIBits(IntPtr dc, IntPtr h, uint desde, uint filas, [Out] byte[] px, ref CabeceraBits c, uint uso);
         [DllImport("user32")] static extern IntPtr GetDC(IntPtr h);
         [DllImport("user32")] static extern int ReleaseDC(IntPtr h, IntPtr dc);
-
-        /// El icono tal como se ve en el escritorio, con su flecha de acceso directo. Con nitidez 2 sirve para agrandarlo.
-        public static System.Windows.Media.Imaging.BitmapSource Dibujo(int i, int lado, int nitidez)
-        {
-            object o;
-            int t = lado * nitidez;
-            Guid g = typeof(IFabricaImagen).GUID;
-            vista.GetItem(i, ref g, out o);
-            IntPtr h;
-            if (((IFabricaImagen)o).GetImage(new System.Drawing.Size(t, t), 0, out h) < 0) return null;
-            var img = Mapa(h);
-            if (img == null) return null;
-
-            var v = new System.Windows.Media.DrawingVisual();
-            using (var d = v.RenderOpen())
-            {
-                // Las miniaturas no siempre son cuadradas.
-                d.DrawImage(img, new System.Windows.Rect((t - img.PixelWidth) / 2, (t - img.PixelHeight) / 2, img.PixelWidth, img.PixelHeight));
-                var flecha = Flecha(i);
-                if (flecha != null) d.DrawImage(flecha, new System.Windows.Rect(0, t - flecha.PixelHeight * nitidez, flecha.PixelWidth * nitidez, flecha.PixelHeight * nitidez));
-            }
-            var r = new System.Windows.Media.Imaging.RenderTargetBitmap(t, t, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
-            r.Render(v);
-            r.Freeze();
-            return r;
-        }
 
         static System.Windows.Media.Imaging.BitmapSource Mapa(IntPtr h)
         {
@@ -758,41 +704,6 @@ namespace HKTDesk
                 for (int x = a; x < w - a; x++)
                     if ((x < b || x >= w - b || y < b || y >= h - b) && px[(y * w + x) * 4 + 3] > 60) return false;
             return true;
-        }
-
-        static System.Windows.Media.Imaging.BitmapSource Flecha(int i)
-        {
-            IntPtr id;
-            vista.Item(i, out id);
-            var f = new InfoArchivo();
-            // 0x100 icono, 0x40 índice de superposición, 0x8 por PIDL
-            try { SHGetFileInfo(id, 0, ref f, Marshal.SizeOf(typeof(InfoArchivo)), 0x100 | 0x40 | 0x8); }
-            finally { Marshal.FreeCoTaskMem(id); }
-            if (f.Icono != IntPtr.Zero) DestroyIcon(f.Icono);
-            int capa = (int)((uint)f.Indice >> 24);
-            if (capa == 0) return null;
-            Guid g = typeof(IListaImagenes).GUID;
-            IntPtr l;
-            if (SHGetImageList(0, ref g, out l) < 0) return null;
-            int n = -1;
-            try { ((IListaImagenes)Marshal.GetObjectForIUnknown(l)).GetOverlayImage(capa, out n); } finally { Marshal.Release(l); }
-            IntPtr h = n < 0 ? IntPtr.Zero : ImageList_GetIcon(l, n, 1);
-            if (h == IntPtr.Zero) return null;
-            try { return Imaging(h); } finally { DestroyIcon(h); }
-        }
-
-        static System.Windows.Media.Imaging.BitmapSource Imaging(IntPtr icono)
-        {
-            return System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(icono, System.Windows.Int32Rect.Empty, System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());
-        }
-
-        [ComImport, Guid("46EB5926-582E-4017-9FDF-E8998DAA0950"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        interface IListaImagenes
-        {
-            void _1(); void _2(); void _3(); void _4(); void _5(); void _6(); void _7(); void _8(); void _9(); void _10();
-            void _11(); void _12(); void _13(); void _14(); void _15(); void _16(); void _17(); void _18(); void _19(); void _20();
-            void _21(); void _22(); void _23(); void _24(); void _25(); void _26(); void _27(); void _28();
-            void GetOverlayImage(int capa, out int i);
         }
 
         public static int Tamaño
