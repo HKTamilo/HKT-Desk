@@ -1,27 +1,27 @@
 <div align="center">
 
-<img src="docs/icono.png" alt="Icono de HKT Desk" width="112">
+<img src="docs/icono.png" alt="Icono de HKT Desk: un anillo y una estrella sobre un degradado azul y violeta" width="128">
 
 # HKT Desk
 
-**Tu Windows 11, a tu manera.**<br>
-Barra de tareas, colores, ventanas, iconos y widgets desde un solo lugar.
+**Tu Windows 11, con el acabado de un Mac.**<br>
+Dock, widgets, isla, efectos y colores desde una sola app. Gratis y con el código a la vista.
 
-[![Versión](https://img.shields.io/github/v/release/HKTamilo/HKT-Desk?label=versi%C3%B3n&color=E84A1C)](https://github.com/HKTamilo/HKT-Desk/releases/latest)
-[![Descargas](https://img.shields.io/github/downloads/HKTamilo/HKT-Desk/total?label=descargas&color=4FC3B0)](https://github.com/HKTamilo/HKT-Desk/releases)
-![Windows 11](https://img.shields.io/badge/Windows%2011-64%20bits-0078D4)
+[![Versión](https://img.shields.io/github/v/release/HKTamilo/HKT-Desk?label=versi%C3%B3n&color=0A84FF)](https://github.com/HKTamilo/HKT-Desk/releases/latest)
+[![Descargas](https://img.shields.io/github/downloads/HKTamilo/HKT-Desk/total?label=descargas&color=7A4FD8)](https://github.com/HKTamilo/HKT-Desk/releases)
+![Windows 11](https://img.shields.io/badge/Windows%2011-64%20bits-48484A)
 
-### [⬇ Descargar HKT Desk](https://github.com/HKTamilo/HKT-Desk/releases/latest/download/HKTDesk.zip)
+### [⬇ Descargar para Windows 11](https://github.com/HKTamilo/HKT-Desk/releases/latest/download/HKTDesk.zip)
 
-[Estilos](#estilos) · [Música](#la-música-se-ve) · [Widgets](#widgets) · [Barra de tareas](#barra-de-tareas) · [Instalar](#instalar) · [Compilar](#compilar)
+[Funciones](#un-clic-otro-escritorio) · [Instalar](#instalar) · [Preguntas](#preguntas) · [Compilar](#compilar)
 
-<img src="docs/portada.png" alt="Ventana de HKT Desk en la sección Estilos, junto a los widgets de reloj, música, calendario y sistema" width="100%">
+<img src="docs/portada.png" alt="HKT Desk en la página Estilos, junto a los widgets de reloj, música y calendario" width="100%">
 
 </div>
 
-## Estilos
+## Un clic, otro escritorio
 
-Un clic cambia la barra, las ventanas, el color de énfasis y los widgets. Después puedes ajustar cada cosa por separado.
+Elige un estilo y cambian a la vez la barra, las ventanas, el color de énfasis y los widgets.
 
 | Estilo | Cómo se ve |
 | :-- | :-- |
@@ -30,54 +30,64 @@ Un clic cambia la barra, las ventanas, el color de énfasis y los widgets. Despu
 | **Hacker** | Negro y verde, esquinas rectas y todo alineado a la izquierda. |
 | **Minimalista** | Barra transparente, sin línea ni botones de más. |
 
-Con **Liquid Glass** sumas vidrio con desenfoque y brillo a la barra y los widgets. Se combina con cualquier estilo.
+Encima puedes sumar **Liquid Glass**, con desenfoque y brillo en los bordes, o **Colores de tu fondo**, que saca la paleta de tu fondo de pantalla, también con Wallpaper Engine.
 
-Con **Colores de tu fondo**, HKT Desk saca la paleta de lo que se ve en el escritorio, también con Wallpaper Engine, y la usa en todo. Puedes volver a tus colores de antes.
-
-## La música se ve
+## Efecto genio
 
 <div align="center">
-<img src="docs/musica.gif" alt="Widget de música: la carátula es una pelota que se infla y suelta un anillo con cada golpe de bajo" width="600">
+<img src="docs/genio.gif" alt="Una ventana se estira como un embudo y entra en su icono del dock" width="760">
 </div>
 
-La carátula es una pelota que **late con los golpes de bajo**, y una onda sigue el sonido. Muestra lo que suena en los programas que comparten su música con Windows, como Spotify o YouTube en el navegador, y trae anterior, pausa y siguiente.
+Al minimizar, la ventana se estira y entra en su icono de la barra.
 
-De fondo puedes ponerle una imagen tuya o la misma carátula desenfocada. Y si prefieres, cambia la pelota por un **vinilo** que gira con la carátula al centro.
+## Un dock que responde
 
-El audio se analiza en memoria. No se graba ni se envía.
+<img src="docs/dock.png" alt="Dock flotante con iconos que crecen en ola alrededor del mouse" width="100%">
 
-## Widgets
+La barra de tareas puede ser transparente, de color o de vidrio, y flotar como un dock en todos tus monitores. Los iconos se elevan **en ola** al pasar el mouse.
+
+## La isla de arriba
+
+<img src="docs/isla.png" alt="Isla negra en el borde de la pantalla, cerrada y abierta, con el uso de Claude, la música y el procesador" width="100%">
+
+Tu uso de Claude, la música, el procesador y la hora en el borde de la pantalla. Pasa el mouse y se abre con el detalle. En pantalla completa se esconde.
+
+## Widgets con vida
+
+<img src="docs/escritorio.png" alt="Widgets de reloj análogo, sistema, música, notas y calendario" width="100%">
+
+Reloj digital o análogo, calendario, música, sistema, notas, GitHub y foto. Arrástralos y se acomodan solos, siempre alineados. Tira de una esquina para cambiar su tamaño.
 
 <div align="center">
-<img src="docs/escritorio.png" alt="Widgets de reloj, sistema, música, notas y calendario" width="100%">
+<img src="docs/musica.gif" alt="La carátula late como una pelota con cada golpe de bajo" width="560">
 </div>
 
-Reloj, calendario, música, sistema, notas, repositorios de GitHub y foto. Viven sobre el escritorio, detrás de tus ventanas. Arrástralos y se acomodan solos en espacios fijos, siempre alineados y sin quedar uno encima de otro. Tira de la esquina inferior derecha para agrandarlos o achicarlos. El reloj puede ser digital o análogo.
+La carátula **late con los golpes de bajo** o gira como un **vinilo**. Funciona con lo que suene en Spotify, YouTube y otros programas que comparten su música con Windows.
 
-## Isla de arriba
+## Inicio limpio
 
-Una isla negra pegada al borde de la pantalla con tu uso de Claude, la música, el procesador y la hora. Pasa el mouse y se abre con el detalle. Si una ventana ocupa ese lugar, queda solo una pestaña, y en pantalla completa se esconde.
+Pulsa la tecla Windows y aparece un panel con tus aplicaciones. El buscador también entiende esto:
 
-## Barra de tareas
+| Escribe | Y obtienes |
+| :-- | :-- |
+| `spot` | La aplicación, lista para abrir con <kbd>Enter</kbd> |
+| `12,5*4` | `= 50`, listo para copiar |
+| `bluetooth` | La página de Configuración de Windows |
+| `> tema oscuro` | El cambio al momento. También `> bloquear`, `> suspender` y más |
 
-<img src="docs/barra.png" alt="Opciones de la barra de tareas: fondo, color, opacidad, esquinas y margen" width="100%">
+Con <kbd>Ctrl</kbd> + <kbd>Esc</kbd> sigue abriéndose el Inicio de Windows.
 
-Transparente, de color o de vidrio, en todos los monitores. Con esquinas redondeadas y margen se convierte en un dock flotante, y los iconos pueden **elevarse al pasar el mouse**, uno solo o en **ola**.
+## Ajustes fáciles de encontrar
 
-## Perfiles
+<img src="docs/ajustes.png" alt="Páginas Barra de tareas e Inicio, en tema oscuro y claro" width="100%">
 
-<img src="docs/perfiles.png" alt="Perfiles Trabajo, Juegos y Noche, cada uno con su atajo de teclado" width="100%">
+Todo está ordenado por secciones y tiene buscador. La ventana sigue tu tema claro u oscuro.
 
-Guarda hasta nueve combinaciones y cambia entre ellas con <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>1</kbd> a <kbd>9</kbd>.
-
-## Y además
-
-- **Tema y color:** claro, oscuro o según la hora, y color de énfasis.
-- **Ventanas:** color de título, texto y borde, y forma de las esquinas. Con el **efecto genio**, al minimizar entran en su icono de la barra.
-- **Iconos:** cambia los de accesos directos, carpetas y sistema con archivos ICO, PNG o JPG, y haz que los del escritorio se eleven al pasar el mouse.
-- **Inicio estilo Mac:** un panel limpio con tus aplicaciones, que se abre con la tecla Windows. El buscador también hace cuentas, abre ajustes de Windows y acepta comandos con `>`. Tamaño, colores e iconos a tu gusto.
-- **Fondo:** elige la imagen del escritorio.
-- **Marcha atrás:** **Restaurar Windows** deshace los cambios hechos con HKT Desk.
+- **Perfiles:** guarda hasta nueve combinaciones y cambia con <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>1</kbd> a <kbd>9</kbd>.
+- **Ventanas:** color de título, texto y borde, y forma de las esquinas.
+- **Iconos:** cambia los de accesos directos, carpetas y sistema con archivos ICO, PNG o JPG.
+- **Tema:** claro, oscuro o según la hora.
+- **Vuelta atrás:** **General → Restaurar Windows** deshace los cambios hechos con HKT Desk.
 
 ## Instalar
 
@@ -86,10 +96,60 @@ Guarda hasta nueve combinaciones y cambia entre ellas con <kbd>Ctrl</kbd> + <kbd
 3. Abre `HKTDesk.exe`. Después lo encuentras buscando **HKT Desk** en Windows.
 
 > [!NOTE]
-> El programa no está firmado, así que Windows puede mostrar un aviso la primera vez. El código está completo en este repositorio, y GitHub compila cada versión a partir de él.
+> El programa no está firmado, así que Windows puede mostrar un aviso la primera vez. GitHub compila cada versión a partir del código de este repositorio.
 
-> [!IMPORTANT]
-> Antes de borrar la carpeta, usa **Restaurar Windows** y sal desde el icono junto al reloj. Los valores originales se guardan en `datos\original.json`.
+**Para actualizar,** sal de HKT Desk y copia los archivos nuevos encima. Conserva la carpeta `datos`, donde están tus ajustes.
+
+**Para quitarlo,** usa **Restaurar Windows**, sal de la app y borra la carpeta. Hazlo en ese orden: los valores originales se guardan en `datos\original.json`. Si quedó el acceso en el menú Inicio, bórralo también.
+
+## Preguntas
+
+<details>
+<summary><b>¿Modifica archivos de Windows?</b></summary>
+<br>
+
+No. Tampoco usa drivers.
+
+- **Barra de tareas:** `src/barra.cpp` es una DLL que Explorer carga mediante la API de diagnóstico XAML de Windows. Es una vía pensada para herramientas de desarrollo: una actualización de Windows puede dejarla sin efecto, y un antivirus podría avisar.
+- **Efecto genio:** el compositor de Windows dibuja la ventana en franjas. No carga nada en otros programas.
+- **Ventanas:** usa atributos de DWM. El cambio dura mientras HKT Desk esté abierto.
+- **Iconos del escritorio:** dibuja encima una copia que se eleva y deja pasar los clics.
+- **Lo demás:** usa el registro del usuario y las API del escritorio.
+
+</details>
+
+<details>
+<summary><b>¿Qué pasa con mis datos?</b></summary>
+<br>
+
+Tus ajustes y notas quedan en la carpeta `datos`, en tu equipo.
+
+- **Música:** el audio se analiza en memoria. No se graba ni se envía.
+- **Uso de Claude:** sale de `plan-usage-history.json`, un archivo que la app de Claude para Windows guarda en tu equipo. No se leen claves ni conversaciones.
+- **Inicio:** escucha la tecla Windows y el clic en el botón Inicio. No registra lo que escribes.
+- **Widget de GitHub:** es lo único que consulta internet por su cuenta. Pide a `api.github.com` los repositorios públicos del usuario que escribas, cada 15 minutos.
+
+</details>
+
+<details>
+<summary><b>¿Y cuando juego?</b></summary>
+<br>
+
+Con un juego o video en pantalla completa, la isla se esconde, el efecto genio no actúa y el Inicio deja de escuchar el teclado.
+
+</details>
+
+<details>
+<summary><b>¿Qué no puede hacer?</b></summary>
+<br>
+
+- Liquid Glass desenfoca y pone brillo, pero no deforma la imagen de atrás como en los equipos de Apple.
+- Los programas que dibujan su propia barra de título, como Chrome, solo cambian en el borde y las esquinas.
+- Los programas abiertos como administrador se minimizan con la animación de Windows.
+- La pelota y la onda siguen todo lo que suena en el equipo, no solo la canción.
+- El uso de Claude aparece solo si tienes su app para Windows, y puede ir con algunos minutos de atraso.
+
+</details>
 
 ## Compilar
 
@@ -103,37 +163,8 @@ compilar.cmd
 
 El programa queda en `HKTDesk\HKTDesk.exe`. Con `compilar.cmd /exe` se recompila solo la interfaz.
 
-<details>
-<summary><b>Cómo funciona por dentro</b></summary>
-<br>
-
-No usa drivers ni modifica archivos de Windows.
-
-- **Barra de tareas:** `src/barra.cpp` es una DLL que Explorer carga mediante la API de diagnóstico XAML de Windows. Es una vía pensada para herramientas de desarrollo: una actualización de Windows puede dejarla sin efecto, y un antivirus podría avisar.
-- **Ventanas:** usa atributos de DWM. El cambio dura mientras HKT Desk esté abierto.
-- **Inicio estilo Mac:** escucha la tecla Windows y el clic en el botón Inicio. No registra lo que escribes, y con un juego o video en pantalla completa deja de escuchar.
-- **Iconos del escritorio:** HKT Desk dibuja encima una copia que se eleva y deja pasar los clics. No carga nada en Explorer para esto.
-- **Efecto genio:** el compositor de Windows dibuja la ventana en franjas. No carga nada en otros programas.
-- **Uso de Claude:** sale de `plan-usage-history.json`, un archivo que la app de Claude para Windows guarda en tu equipo. HKT Desk no lee claves ni conversaciones, y no envía ese dato.
-- **Lo demás:** usa el registro del usuario y las API del escritorio.
-
-</details>
-
-<details>
-<summary><b>Límites conocidos</b></summary>
-<br>
-
-- Liquid Glass desenfoca y pone brillo, pero no deforma la imagen de atrás como en los equipos de Apple.
-- Los programas que dibujan su propia barra de título, como Chrome, solo cambian en el borde y las esquinas.
-- La pelota y la onda siguen todo lo que suena en el equipo, no solo la canción.
-- El uso de Claude aparece solo si tienes su app para Windows, y puede ir con algunos minutos de atraso.
-- Las ventanas de programas abiertos como administrador se minimizan con la animación de Windows.
-- El widget de GitHub consulta `api.github.com` cada 15 minutos con el usuario que escribas.
-
-</details>
-
 ## Inspiración
 
 La ola, el efecto genio y la isla toman ideas de [Muelle](https://github.com/crafter-station/Muelle). Los colores del fondo y los diseños de widgets, de [Norbanner](https://github.com/NobodyNot543/Norbanner). El código de HKT Desk está escrito desde cero.
 
-<div align="center"><sub>Imágenes hechas con la propia app y datos de muestra.</sub></div>
+<div align="center"><sub>Imágenes hechas con las piezas de la propia app y datos de muestra. HKT Desk no tiene relación con Apple, Microsoft ni Anthropic.</sub></div>

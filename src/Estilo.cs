@@ -51,8 +51,9 @@ namespace HKTDesk
         /// Escritorio en miniatura dibujado con los mismos valores que se aplican.
         public UIElement VistaPrevia(double w, double h)
         {
-            var c = new Canvas { Width = w, Height = h, ClipToBounds = true };
-            var fondo = new LinearGradientBrush(Color.FromRgb(0x5B, 0x68, 0x78), Color.FromRgb(0x2B, 0x33, 0x3D), 60);
+            var c = new Canvas { Width = w, Height = h, Clip = new RectangleGeometry(new Rect(0, 0, w, h), 9, 9) };
+            var fondo = new LinearGradientBrush(Color.FromRgb(0x7F, 0xB8, 0xF5), Color.FromRgb(0x7A, 0x4F, 0xD8), 35);
+            fondo.GradientStops.Insert(1, new GradientStop(Color.FromRgb(0x3F, 0x6F, 0xE8), 0.55));
             Poner(c, new Border { Background = fondo }, 0, 0, w, h);
 
             double r = Esquinas == 1 ? 0 : 6;
@@ -79,7 +80,7 @@ namespace HKTDesk
             double x = Izquierda ? 8 : w / 2 - 36;
             for (int i = 0; i < 5; i++)
                 Poner(c, new Border { CornerRadius = new CornerRadius(2.5), Background = i == 0 ? Pincel(Acento, 100) : Pincel("E6E9ED", 85) }, x + i * 15, y + 5, 10, 10);
-            return new Border { Child = c, CornerRadius = new CornerRadius(8), ClipToBounds = true };
+            return c;
         }
     }
 }

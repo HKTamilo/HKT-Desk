@@ -822,6 +822,7 @@ namespace HKTDesk
 
         static readonly Evento guardado = AlMostrar; // evita que el recolector lo libere
         static IntPtr gancho;
+        public static IntPtr Propia; // la ventana de HKT Desk lleva sus propios colores
 
         static void AlMostrar(IntPtr g, uint e, IntPtr h, int obj, int hijo, uint hilo, uint t)
         {
@@ -837,7 +838,7 @@ namespace HKTDesk
 
         static void Pintar(IntPtr h, bool original)
         {
-            if (!IsWindowVisible(h) || GetAncestor(h, 2) != h || (GetWindowLong(h, -16) & 0xC00000) != 0xC00000) return;
+            if (h == Propia || !IsWindowVisible(h) || GetAncestor(h, 2) != h || (GetWindowLong(h, -16) & 0xC00000) != 0xC00000) return;
             var a = Datos.A;
             int[] v = original ? new[] { 0, -1, -1, -1 }
                 : new[] { a.VentanaEsquinas, Color(a.VentanaBorde), Color(a.VentanaTitulo), Color(a.VentanaTexto) };
