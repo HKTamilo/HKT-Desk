@@ -60,17 +60,18 @@ namespace HKTDesk
     class Anillo : FrameworkElement
     {
         double v;
-        public Brush Color = Brushes.White;
+        public Brush Color = Brushes.White, Riel = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x38, 255, 255, 255));
+        public double Grosor = 2.6;
         public double Valor { get { return v; } set { value = Math.Max(0, Math.Min(100, value)); if (Math.Abs(v - value) < 0.5) return; v = value; InvalidateVisual(); } }
         public Anillo() { Width = Height = 15; VerticalAlignment = VerticalAlignment.Center; }
 
         protected override void OnRender(DrawingContext dc)
         {
-            double r = Width / 2 - 1.5;
+            double r = Width / 2 - Grosor / 2 - 0.2;
             var c = new Point(Width / 2, Width / 2);
-            dc.DrawEllipse(null, new Pen(new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x38, 255, 255, 255)), 2.6), c, r, r);
+            dc.DrawEllipse(null, new Pen(Riel, Grosor), c, r, r);
             if (v < 1) return;
-            var p = new Pen(Color, 2.6) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+            var p = new Pen(Color, Grosor) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
             if (v > 99) { dc.DrawEllipse(null, p, c, r, r); return; }
             double a = v / 100 * 2 * Math.PI;
             var g = new StreamGeometry();

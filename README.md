@@ -56,7 +56,22 @@ Tu uso de Claude, la música, el procesador y la hora en el borde de la pantalla
 
 <img src="docs/escritorio.png" alt="Widgets de reloj análogo, sistema, música, notas y calendario" width="100%">
 
-Reloj digital o análogo, calendario, música, sistema, notas, GitHub y foto. Arrástralos y se acomodan solos, siempre alineados. Tira de una esquina para cambiar su tamaño.
+Arrástralos y se acomodan solos, siempre alineados. Tira de una esquina para cambiar su tamaño.
+
+<img src="docs/widgets.png" alt="Widgets de clima, temporizador, tareas, horas del mundo, año y velocidad de red" width="100%">
+
+| Para | Widgets |
+| :-- | :-- |
+| **El día** | Reloj digital o análogo, calendario, clima, horas del mundo, año |
+| **Organizarte** | Tareas, notas, temporizador, cuenta regresiva |
+| **Tu equipo** | Sistema, velocidad de red, uso de Claude |
+| **Lo tuyo** | Música con pelota o vinilo, foto, GitHub |
+
+En la galería ves cada uno **tal como queda, con tus colores**, antes de agregarlo.
+
+<div align="center">
+<img src="docs/galeria.png" alt="Galería de widgets con una vista previa de cada uno" width="760">
+</div>
 
 <div align="center">
 <img src="docs/musica.gif" alt="La carátula late como una pelota con cada golpe de bajo" width="560">
@@ -121,12 +136,12 @@ No. Tampoco usa drivers.
 <summary><b>¿Qué pasa con mis datos?</b></summary>
 <br>
 
-Tus ajustes y notas quedan en la carpeta `datos`, en tu equipo.
+Tus ajustes, notas y tareas quedan en la carpeta `datos`, en tu equipo.
 
 - **Música:** el audio se analiza en memoria. No se graba ni se envía.
 - **Uso de Claude:** sale de `plan-usage-history.json`, un archivo que la app de Claude para Windows guarda en tu equipo. No se leen claves ni conversaciones.
 - **Inicio:** escucha la tecla Windows y el clic en el botón Inicio. No registra lo que escribes.
-- **Widget de GitHub:** es lo único que consulta internet por su cuenta. Pide a `api.github.com` los repositorios públicos del usuario que escribas, cada 15 minutos.
+- **Internet:** solo lo consultan dos widgets, y solo si los agregas. GitHub pide a `api.github.com` los repositorios públicos del usuario que escribas, cada 15 minutos. Clima envía a [Open-Meteo](https://open-meteo.com/) la ciudad que escribas y pide el pronóstico cada 30 minutos.
 
 </details>
 
@@ -165,5 +180,7 @@ El programa queda en `HKTDesk\HKTDesk.exe`. Con `compilar.cmd /exe` se recompila
 ## Inspiración
 
 La ola, el efecto genio y la isla toman ideas de [Muelle](https://github.com/crafter-station/Muelle). Los colores del fondo y los diseños de widgets, de [Norbanner](https://github.com/NobodyNot543/Norbanner). El código de HKT Desk está escrito desde cero.
+
+Pronóstico: [Open-Meteo.com](https://open-meteo.com/), con licencia CC BY 4.0. Su servicio gratuito es para uso no comercial.
 
 <div align="center"><sub>Imágenes hechas con las piezas de la propia app y datos de muestra. HKT Desk no tiene relación con Apple, Microsoft ni Anthropic.</sub></div>

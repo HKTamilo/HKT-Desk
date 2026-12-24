@@ -18,9 +18,8 @@ using System.Windows.Threading;
 
 namespace HKTDesk
 {
-    public class Widget : Window
+    public partial class Widget : Window
     {
-        public static readonly string[] Tipos = { "Reloj", "Calendario", "Música", "Sistema", "Notas", "GitHub", "Foto" };
         public static readonly List<Widget> Abiertos = new List<Widget>();
         static readonly CultureInfo Es = new CultureInfo("es-CL");
 
@@ -42,9 +41,12 @@ namespace HKTDesk
 
         public static event Action Cambio;
 
-        public Widget(WidgetConf c)
+        readonly bool muestra; // solo para la vista previa: no se abre, no guarda y usa datos de ejemplo
+
+        public Widget(WidgetConf c) : this(c, false) { }
+        Widget(WidgetConf c, bool ejemplo)
         {
-            Conf = c;
+            Conf = c; muestra = ejemplo;
             if (c.Escala < 0.5 || c.Escala > 3) c.Escala = 1;
             Title = "HKT Desk · " + c.Tipo;
             WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent;
@@ -54,7 +56,7 @@ namespace HKTDesk
             Left = c.X; Top = c.Y;
             Content = marco;
             var dentro = (FrameworkElement)Crear();
-            if (c.Tipo != "Foto" && c.Tipo != "Notas") dentro.VerticalAlignment = VerticalAlignment.Center;
+            if (c.Tipo != "Foto" && c.Tipo != "Notas" && c.Tipo != "Tareas") dentro.VerticalAlignment = VerticalAlignment.Center;
             var capas = new Grid();
             if (c.Tipo == "Música")
             {
@@ -68,7 +70,7 @@ namespace HKTDesk
             marco.Child = capas;
             FondoMusica();
             Estilo();
-            ContextMenu = Menu();
+            if (!muestra) ContextMenu = Menu();
             MouseLeftButtonDown += delegate
             {
                 if (Datos.A.WidgetFijos || Mouse.LeftButton != MouseButtonState.Pressed) return;
@@ -77,7 +79,7 @@ namespace HKTDesk
             LocationChanged += delegate { if (guia != null && !estirando) Guiar(); };
             guardar.Tick += delegate { guardar.Stop(); Datos.Guardar(); };
             reloj.Tick += delegate { tic(); };
-            if (tic != null) { tic(); reloj.Start(); }
+            if (tic != null) { tic(); if (!muestra) reloj.Start(); }
             Closed += delegate { reloj.Stop(); quieto.Stop(); if (guardar.IsEnabled) { guardar.Stop(); Datos.Guardar(); } };
             Loaded += delegate { Ajustar(); Encajar(false); Aparecer(); };
             // DWM ignora el recorte de las esquinas si la ventana aun no se ve o esta cambiando de medida.
@@ -442,6 +444,13 @@ namespace HKTDesk
                     m.Items.Add(i);
                 }
             }
+            if (Conf.Tipo == "Clima" || Conf.Tipo == "Cuenta regresiva")
+            {
+                m.Items.Add(new Separator());
+                var i = new MenuItem { Header = Conf.Tipo == "Clima" ? "Cambiar ciudad…" : "Cambiar nombre o fecha…" };
+                i.Click += delegate { Principal.Actual.Mostrar(); Principal.Actual.Configurar(Conf.Tipo, Conf.Dato ?? "", s => { Conf.Dato = s; Rehacer(); }); };
+                m.Items.Add(i);
+            }
             m.Items.Add(new Separator());
             var q = new MenuItem { Header = "Quitar widget" };
             q.Click += delegate { Quitar(); };
@@ -475,6 +484,14 @@ namespace HKTDesk
                 case "Sistema": return CrearSistema();
                 case "Notas": return CrearNotas();
                 case "GitHub": return CrearGitHub();
+                case "Clima": return CrearClima();
+                case "Temporizador": return CrearTemporizador();
+                case "Tareas": return CrearTareas();
+                case "Cuenta regresiva": return CrearCuenta();
+                case "Horas del mundo": return CrearMundo();
+                case "Red": return CrearRed();
+                case "Año": return CrearAño();
+                case "Claude": return CrearClaude();
                 default: return CrearFoto();
             }
         }
@@ -484,6 +501,11 @@ namespace HKTDesk
         {
             if (Conf.Estilo == estilo) return;
             Conf.Estilo = estilo;
+            Rehacer();
+        }
+
+        void Rehacer()
+        {
             Abiertos.Remove(this);
             Close();
             Abrir(Conf);
@@ -604,6 +626,15 @@ namespace HKTDesk
             Grid.SetColumn(textos, 1);
             g.Children.Add(arte); g.Children.Add(textos);
 
+            if (muestra)
+            {
+                titulo.Text = "Tu canción"; artista.Text = "Spotify, YouTube y más";
+                arte.Imagen = Paisaje(); arte.Pincel = new SolidColorBrush(Rgb("F0506E"));
+                figura.Data = Geometry.Parse(Musica.IconoPausa);
+                onda.Ejemplo();
+                return g;
+            }
+
             bool ocupado = false, primera = true;
             refrescar = async delegate
             {
@@ -663,6 +694,7 @@ namespace HKTDesk
                 long t = n + u; // el tiempo de núcleo ya incluye el inactivo
                 if (t0 > 0 && t > t0) cpu(100.0 * (1 - (double)(l - l0) / (t - t0)), "");
                 l0 = l; t0 = t;
+                if (muestra) cpu(14, "");
                 var m = new Memoria { Tam = 64 };
                 GlobalMemoryStatusEx(ref m);
                 double gb = 1073741824.0;
@@ -698,13 +730,13 @@ namespace HKTDesk
         {
             var t = new TextBox
             {
-                Text = Datos.A.Notas ?? "", Width = 240, MinHeight = 130, MaxHeight = 420, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
+                Text = muestra ? "Ideas para hoy\n· Probar el efecto genio\n· Cambiar el fondo" : Datos.A.Notas ?? "", Width = 240, MinHeight = 130, MaxHeight = 420, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
                 Background = Brushes.Transparent, BorderThickness = new Thickness(0), FontSize = 15,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto
             };
             t.SetBinding(TextBox.ForegroundProperty, new System.Windows.Data.Binding("Foreground") { Source = this });
             t.SetBinding(TextBox.CaretBrushProperty, new System.Windows.Data.Binding("Foreground") { Source = this });
-            t.TextChanged += delegate { Datos.A.Notas = t.Text; guardar.Stop(); guardar.Start(); };
+            if (!muestra) t.TextChanged += delegate { Datos.A.Notas = t.Text; guardar.Stop(); guardar.Start(); };
             var p = new StackPanel();
             var c = Texto(13, 0.6); c.Text = "Notas"; c.Margin = new Thickness(2, 0, 0, 8);
             p.Children.Add(c); p.Children.Add(t);
@@ -718,6 +750,21 @@ namespace HKTDesk
             var lista = new StackPanel();
             var estado = Texto(13, 0.75); estado.Text = "Cargando…"; estado.TextWrapping = TextWrapping.Wrap;
             p.Children.Add(c); p.Children.Add(lista); p.Children.Add(estado);
+            Action<string, string> poner = (nombre, cuando) =>
+            {
+                var fila = new DockPanel { Margin = new Thickness(0, 0, 0, 7) };
+                var hace = Texto(12, 0.65); hace.Text = cuando; hace.VerticalAlignment = VerticalAlignment.Center;
+                DockPanel.SetDock(hace, Dock.Right);
+                var n = Texto(14, 1); n.Text = nombre; n.TextTrimming = TextTrimming.CharacterEllipsis; n.Margin = new Thickness(0, 0, 10, 0);
+                fila.Children.Add(hace); fila.Children.Add(n);
+                lista.Children.Add(fila);
+            };
+            if (muestra)
+            {
+                poner("mi-proyecto", "hace 2 h"); poner("pagina-web", "hace 3 días"); poner("notas", "hace 8 días"); poner("experimentos", "hace 20 días");
+                estado.Visibility = Visibility.Collapsed;
+                return p;
+            }
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             reloj.Interval = TimeSpan.FromMinutes(15); // sin cuenta, GitHub permite 60 consultas por hora
             tic = delegate
@@ -735,15 +782,7 @@ namespace HKTDesk
                     }
                     var repos = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<List<Dictionary<string, object>>>(e.Result);
                     lista.Children.Clear();
-                    foreach (var r in repos)
-                    {
-                        var fila = new DockPanel { Margin = new Thickness(0, 0, 0, 7) };
-                        var hace = Texto(12, 0.65); hace.Text = Hace(Convert.ToString(r["pushed_at"])); hace.VerticalAlignment = VerticalAlignment.Center;
-                        DockPanel.SetDock(hace, Dock.Right);
-                        var n = Texto(14, 1); n.Text = Convert.ToString(r["name"]); n.TextTrimming = TextTrimming.CharacterEllipsis; n.Margin = new Thickness(0, 0, 10, 0);
-                        fila.Children.Add(hace); fila.Children.Add(n);
-                        lista.Children.Add(fila);
-                    }
+                    foreach (var r in repos) poner(Convert.ToString(r["name"]), Hace(Convert.ToString(r["pushed_at"])));
                     estado.Text = repos.Count == 0 ? "Sin repositorios públicos" : "";
                     estado.Visibility = estado.Text == "" ? Visibility.Collapsed : Visibility.Visible;
                 };
@@ -768,7 +807,7 @@ namespace HKTDesk
             marco.Padding = new Thickness(6);
             try
             {
-                var b = Imagen(Conf.Dato);
+                var b = muestra ? Paisaje() : Imagen(Conf.Dato);
                 // Tres casillas de ancho; el alto es el que mejor calza con la foto, que rellena el marco.
                 double w = 280, h = Math.Max(1, Math.Round((w * b.PixelHeight / b.PixelWidth + 26) / 102)) * 102 - 26;
                 return new Border { MinWidth = w, MinHeight = h, CornerRadius = new CornerRadius(11), Background = new ImageBrush(b) { Stretch = Stretch.UniformToFill } };
@@ -788,9 +827,9 @@ namespace HKTDesk
             w.Show();
         }
 
-        public static void Agregar(string tipo, string dato)
+        public static void Agregar(string tipo, string dato, string estilo)
         {
-            var c = new WidgetConf { Tipo = tipo, Dato = dato, Escala = 1 };
+            var c = new WidgetConf { Tipo = tipo, Dato = dato, Estilo = estilo, Escala = 1 };
             Datos.A.Widgets.Add(c);
             Abrir(c);
             Abiertos.Last().Acomodar();

@@ -367,6 +367,9 @@ namespace HKTDesk
         readonly double[] v = new double[Sonido.Bandas];
         double t;
 
+        /// Una onda quieta para la vista previa.
+        public void Ejemplo() { for (int i = 0; i < v.Length; i++) v[i] = Math.Exp(-i * 0.09) * (0.55 + 0.4 * Math.Abs(Math.Sin(i * 1.9))); }
+
         protected override bool Paso(double dt, bool activo)
         {
             t += dt;

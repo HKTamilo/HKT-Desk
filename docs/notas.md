@@ -1,9 +1,10 @@
 ## Novedades
 
-- **Efecto genio más liso:** bordes suavizados, sin cuadraditos, y con más cuadros por segundo.
-- **Botones de Windows:** minimizar, maximizar y cerrar vuelven a la derecha, como en cualquier ventana. Al pasar por maximizar, Windows ofrece sus diseños para acomodarla.
-- **Icono al día:** la barra de tareas y el Inicio muestran el icono nuevo también al actualizar desde una versión anterior.
-- **Se quitó** la elevación de los iconos del escritorio al pasar el mouse, porque fallaba. La de la barra de tareas sigue igual.
+- **Galería de widgets:** ves cada widget tal como queda, con tus colores, antes de agregarlo.
+- **Ocho widgets nuevos:** clima, temporizador, tareas, cuenta regresiva, horas del mundo, año, velocidad de red y uso de Claude.
+- **El reloj análogo y el vinilo** se eligen directo en la galería.
+
+El widget de clima envía a Open-Meteo la ciudad que escribas. Los demás widgets nuevos no usan ningún servicio de internet.
 
 ## Instalar
 

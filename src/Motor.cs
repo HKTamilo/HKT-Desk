@@ -81,6 +81,7 @@ namespace HKTDesk
         public Dictionary<string, string> ColoresAntes { get; set; }
 
         public string Notas { get; set; }
+        public List<Tarea> Tareas { get; set; }
         public string GitHub { get; set; }
         public bool TemaAuto { get; set; }
         public int HoraDia { get; set; }
@@ -93,6 +94,7 @@ namespace HKTDesk
             VentanaTitulo = ""; VentanaTexto = ""; VentanaBorde = "";
             WidgetFondo = "15181E"; WidgetTexto = "FFFFFF"; WidgetOpacidad = 70;
             Widgets = new List<WidgetConf>();
+            Tareas = new List<Tarea>();
             Notas = ""; GitHub = ""; HoraDia = 7; HoraNoche = 20;
             Perfiles = new List<Perfil>();
             InicioUsos = new Dictionary<string, int>();
@@ -150,6 +152,7 @@ namespace HKTDesk
         {
             A = Leer<Ajustes>(ArchAjustes) ?? new Ajustes();
             if (A.Widgets == null) A.Widgets = new List<WidgetConf>();
+            if (A.Tareas == null) A.Tareas = new List<Tarea>();
             if (A.Perfiles == null) A.Perfiles = new List<Perfil>();
             if (A.InicioUsos == null) A.InicioUsos = new Dictionary<string, int>();
             Originales = Leer<List<Original>>(ArchOriginal) ?? new List<Original>();

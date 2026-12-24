@@ -18,7 +18,7 @@ using Microsoft.Win32;
 using WF = System.Windows.Forms;
 
 [assembly: AssemblyTitle("HKT Desk")]
-[assembly: AssemblyVersion("1.5.1.0")]
+[assembly: AssemblyVersion("1.6.0.0")]
 
 namespace HKTDesk
 {
@@ -466,25 +466,9 @@ namespace HKTDesk
 
         UIElement PaginaWidgets()
         {
-            var p = Pagina("Viven sobre el escritorio, detrás de tus ventanas. Arrástralos y se acomodan solos en el espacio libre más cercano; tira de la esquina de abajo a la derecha para agrandarlos o achicarlos. Con clic derecho los quitas.");
-            var w = new WrapPanel { Margin = new Thickness(0, 0, 0, 14) };
-            foreach (var t in Widget.Tipos)
-            {
-                string tipo = t;
-                var b = Boton("+ " + t, () =>
-                {
-                    string dato = null;
-                    if (tipo == "Música" && a.Widgets.Any(x => x.Tipo == "Música")) { Aviso("El widget de música ya está en el escritorio.", false); return; }
-                    if (tipo == "Notas" && a.Widgets.Any(x => x.Tipo == "Notas")) { Aviso("Las notas ya están en el escritorio.", false); return; }
-                    if (tipo == "GitHub" && (dato = a.GitHub) == "") { Aviso("Escribe primero tu usuario de GitHub, más abajo.", true); return; }
-                    if (tipo == "Foto" && (dato = Archivo("Imágenes|*.jpg;*.jpeg;*.png;*.bmp")) == null) return;
-                    Widget.Agregar(tipo, dato);
-                    Aviso(tipo + " agregado al escritorio", false);
-                });
-                b.Margin = new Thickness(0, 0, 8, 8);
-                w.Children.Add(b);
-            }
-            p.Children.Add(w);
+            var p = Pagina("Elige uno y aparece en tu escritorio, detrás de las ventanas. Después puedes arrastrarlo, tirar de su esquina para cambiarle el tamaño o quitarlo con clic derecho. Las vistas usan tus colores; algunas llevan datos de ejemplo.");
+            p.Children.Add(Galeria());
+            Grupo(p, null);
             var gh = new TextBox { Text = a.GitHub, Width = 190, MaxLength = 39, VerticalAlignment = VerticalAlignment.Center };
             gh.TextChanged += delegate { a.GitHub = gh.Text.Trim(); };
             gh.LostFocus += delegate { Datos.Guardar(); };
@@ -492,9 +476,9 @@ namespace HKTDesk
             Grupo(p, null);
             Fila(p, "Isla de arriba", "Una isla negra en el borde de la pantalla con tu uso de Claude, la música, el procesador y la hora. Pasa el mouse para ver el detalle.", Interruptor(a.Isla, v => { a.Isla = v; Datos.Guardar(); Isla.Activar(v); if (v) Isla.Mostrar(); }));
             Grupo(p, "Aspecto");
-            FilaColor(p, "Color de fondo", a.WidgetFondo, false, c => { a.WidgetFondo = c; Widget.Repintar(); Datos.Guardar(); });
-            FilaColor(p, "Color del texto", a.WidgetTexto, false, c => { a.WidgetTexto = c; Widget.Repintar(); Datos.Guardar(); });
-            Fila(p, "Opacidad del fondo", null, Deslizador(0, 100, a.WidgetOpacidad, " %", v => { a.WidgetOpacidad = v; Widget.Repintar(); Datos.Guardar(); }));
+            FilaColor(p, "Color de fondo", a.WidgetFondo, false, c => { a.WidgetFondo = c; Widget.Repintar(); Datos.Guardar(); PintarGaleria(300); });
+            FilaColor(p, "Color del texto", a.WidgetTexto, false, c => { a.WidgetTexto = c; Widget.Repintar(); Datos.Guardar(); PintarGaleria(300); });
+            Fila(p, "Opacidad del fondo", null, Deslizador(0, 100, a.WidgetOpacidad, " %", v => { a.WidgetOpacidad = v; Widget.Repintar(); Datos.Guardar(); PintarGaleria(300); }));
             Fila(p, "Fijar en su lugar", "Evita moverlos o cambiar su tamaño sin querer.", Interruptor(a.WidgetFijos, v => { a.WidgetFijos = v; Datos.Guardar(); }));
             foreach (var w0 in Widget.Abiertos.Where(x => x.Conf.Tipo == "Reloj" || x.Conf.Tipo == "Música"))
             {
@@ -601,7 +585,7 @@ namespace HKTDesk
 
         void Restaurar()
         {
-            Preguntar("¿Restaurar Windows?", "Se deshacen todos los cambios hechos con HKT Desk y se quitan los widgets. Tus notas y perfiles se conservan.", "Restaurar", RestaurarYa);
+            Preguntar("¿Restaurar Windows?", "Se deshacen todos los cambios hechos con HKT Desk y se quitan los widgets. Tus notas, tareas y perfiles se conservan.", "Restaurar", RestaurarYa);
         }
 
         void RestaurarYa()

@@ -68,7 +68,7 @@ namespace HKTDesk
         /// Construye la ventana con los colores del tema. Se repite al pasar de claro a oscuro.
         void Armar()
         {
-            armando = true;
+            armando = true; hojaAbierta = false;
             claro = WindowsClaro;
             Resources = (ResourceDictionary)XamlReader.Parse(Estilos.Para(claro, Widget.Animar));
             Foreground = Pincel("Texto");
@@ -513,20 +513,36 @@ namespace HKTDesk
         }
 
         /// Hoja de confirmación dentro de la ventana, solo para lo que no se deshace fácil.
-        void Preguntar(string titulo, string texto, string accion, Action f)
+        void Preguntar(string titulo, string texto, string accion, Action f) { Hoja(titulo, texto, accion, null, null, null, f); }
+
+        bool hojaAbierta;
+
+        /// Diálogo sobre la ventana. Con campos, revisar devuelve qué falta corregir, o null si está bien.
+        void Hoja(string titulo, string texto, string accion, UIElement[] campos, TextBox primero, Func<string> revisar, Action f)
         {
+            if (hojaAbierta) return;
+            hojaAbierta = true;
             var velo = new Grid { Background = new SolidColorBrush(Color.FromArgb(claro ? (byte)0x40 : (byte)0x80, 0, 0, 0)) };
             Grid.SetColumnSpan(velo, 2);
             pildora.BeginAnimation(OpacityProperty, null);
             var fondo = raiz.Children.Cast<UIElement>().ToList();
-            Action cerrar = () => { raiz.Children.Remove(velo); foreach (var x in fondo) x.IsEnabled = true; };
+            Action cerrar = () => { hojaAbierta = false; raiz.Children.Remove(velo); foreach (var x in fondo) x.IsEnabled = true; };
             var s = new StackPanel { Width = 260 };
             s.Children.Add(Logo(56, new Thickness(0, 0, 0, 12)));
             s.Children.Add(new TextBlock { Text = titulo, FontWeight = FontWeights.SemiBold, FontSize = 14.5, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap });
             s.Children.Add(new TextBlock { Text = texto, FontSize = 12.5, LineHeight = 17, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 16) });
+            var error = new TextBlock { FontSize = 12, Foreground = Pincel("Error"), TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10), Visibility = Visibility.Collapsed };
+            if (campos != null) foreach (var x in campos) s.Children.Add(x);
+            s.Children.Add(error);
             var g = new UniformGrid { Columns = 2 };
             var no = Boton("Cancelar", cerrar); no.IsCancel = true; no.Margin = new Thickness(0, 0, 4, 0); no.Padding = new Thickness(8, 7, 8, 8);
-            var si = Boton(accion, () => { cerrar(); f(); }); si.Style = (Style)Resources["Principal"]; si.Margin = new Thickness(4, 0, 0, 0); si.Padding = new Thickness(8, 7, 8, 8);
+            var si = Boton(accion, () =>
+            {
+                string e = revisar == null ? null : revisar();
+                if (e != null) { error.Text = e; error.Visibility = Visibility.Visible; return; }
+                cerrar(); f();
+            });
+            si.IsDefault = campos != null; si.Style = (Style)Resources["Principal"]; si.Margin = new Thickness(4, 0, 0, 0); si.Padding = new Thickness(8, 7, 8, 8);
             g.Children.Add(no); g.Children.Add(si);
             s.Children.Add(g);
             var hoja = new Border
@@ -546,7 +562,7 @@ namespace HKTDesk
                 velo.BeginAnimation(OpacityProperty, Widget.Curva(0, 1, 140));
                 z.BeginAnimation(ScaleTransform.ScaleXProperty, Widget.Curva(0.94, 1, 220)); z.BeginAnimation(ScaleTransform.ScaleYProperty, Widget.Curva(0.94, 1, 220));
             }
-            Dispatcher.BeginInvoke(new Action(() => no.Focus()), DispatcherPriority.Input);
+            Dispatcher.BeginInvoke(new Action(() => { if (primero == null) no.Focus(); else { primero.Focus(); primero.SelectAll(); } }), DispatcherPriority.Input);
         }
 
         static ImageSource iconoApp;
