@@ -238,16 +238,75 @@ namespace HKTDesk
         }
     }
 
+    /// El dibujo que acompaña a la canción.
+    public abstract class Arte : Vivo
+    {
+        protected ImageSource imagen;
+        public ImageSource Imagen { get { return imagen; } set { imagen = value; InvalidateVisual(); } }
+        protected Arte() { Width = Height = 116; }
+    }
+
+    /// Un vinilo con la carátula al centro. Gira mientras suena y se detiene de a poco.
+    public class Vinilo : Arte
+    {
+        const double Radio = 50;
+        double giro, velocidad, golpe;
+        double brazo; // 0 levantado, 1 sobre el disco
+
+        protected override bool Paso(double dt, bool activo)
+        {
+            velocidad = Hacia(velocidad, activo ? 1 : 0, dt, 2.2, 1.6);
+            brazo = Hacia(brazo, activo ? 1 : 0, dt, 5, 5);
+            golpe = Hacia(golpe, activo ? Sonido.Pulso : 0, dt, 45, 9);
+            giro = (giro + 120 * velocidad * dt) % 360;
+            return velocidad > 0.01 || brazo > 0.01 || golpe > 0.005;
+        }
+
+        static readonly Brush Negro = Quieto(new SolidColorBrush(Color.FromRgb(0x12, 0x12, 0x14)));
+        static readonly Pen Surco = new Pen(Quieto(new SolidColorBrush(Color.FromArgb(0x20, 255, 255, 255))), 0.7);
+        static readonly Brush Luz = CrearLuz();
+        static Brush Quieto(Brush b) { b.Freeze(); return b; }
+
+        static Brush CrearLuz()
+        {
+            var b = new LinearGradientBrush { StartPoint = new Point(0.1, 0), EndPoint = new Point(0.9, 1) };
+            foreach (var p in new[] { new { O = 0.0, A = 0x46 }, new { O = 0.32, A = 0 }, new { O = 0.68, A = 0 }, new { O = 1.0, A = 0x32 } })
+                b.GradientStops.Add(new GradientStop(Color.FromArgb((byte)p.A, 255, 255, 255), p.O));
+            return Quieto(b);
+        }
+
+        protected override void OnRender(DrawingContext dc)
+        {
+            var c = new Point(ActualWidth / 2 - 3, ActualHeight / 2 + 1);
+            dc.PushOpacity(0.12 + 0.4 * golpe); dc.DrawEllipse(Pincel, null, c, Radio + 2 + 5 * golpe, Radio + 2 + 5 * golpe); dc.Pop();
+            dc.DrawEllipse(Negro, null, c, Radio, Radio);
+            for (double r = 27; r < Radio - 1; r += 3.2) dc.DrawEllipse(null, Surco, c, r, r);
+            dc.DrawEllipse(Luz, null, c, Radio, Radio); // el reflejo no gira, como en uno de verdad
+            dc.PushTransform(new RotateTransform(giro, c.X, c.Y));
+            if (imagen != null) dc.DrawEllipse(new ImageBrush(imagen) { Stretch = Stretch.UniformToFill }, null, c, 23, 23);
+            else
+            {
+                dc.DrawEllipse(Pincel, null, c, 23, 23);
+                dc.DrawLine(new Pen(Negro, 1.5), new Point(c.X + 8, c.Y), new Point(c.X + 17, c.Y)); // para que se note el giro
+            }
+            dc.Pop();
+            dc.DrawEllipse(Negro, null, c, 2.6, 2.6);
+            var eje = new Point(ActualWidth - 9, 10);
+            dc.PushTransform(new RotateTransform(-24 + 26 * brazo, eje.X, eje.Y));
+            var linea = new Pen(Pincel, 2.6) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
+            dc.DrawLine(linea, eje, new Point(eje.X - 4, 48));
+            dc.DrawLine(new Pen(Pincel, 4.5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, new Point(eje.X - 4, 48), new Point(eje.X - 9, 57));
+            dc.DrawEllipse(Pincel, null, eje, 5, 5);
+            dc.Pop();
+        }
+    }
+
     /// La carátula hecha pelota: se infla con cada golpe de bajo y suelta un anillo.
-    public class Pelota : Vivo
+    public class Pelota : Arte
     {
         const double Radio = 38;
         readonly double[] anillos = { 1, 1, 1 }; // avance de cada anillo; 1 es terminado
         double tamaño, antes, descanso;
-        ImageSource imagen;
-        public ImageSource Imagen { get { return imagen; } set { imagen = value; InvalidateVisual(); } }
-
-        public Pelota() { Width = Height = 116; }
 
         protected override bool Paso(double dt, bool activo)
         {

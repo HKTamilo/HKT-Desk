@@ -22,11 +22,11 @@ namespace HKTDesk
     public static class Perfiles
     {
         public const int Maximo = 9; // uno por tecla numérica
-        static readonly string[] Propios = { "Perfiles", "Notas", "GitHub", "TemaAuto", "HoraDia", "HoraNoche", "InicioMac", "InicioUsos" };
+        static readonly string[] Propios = { "Perfiles", "Notas", "GitHub", "TemaAuto", "HoraDia", "HoraNoche", "ColoresAntes", "AccesoDe" };
 
         static IEnumerable<PropertyInfo> Campos()
         {
-            return typeof(Ajustes).GetProperties().Where(p => !Propios.Contains(p.Name));
+            return typeof(Ajustes).GetProperties().Where(p => !Propios.Contains(p.Name) && !p.Name.StartsWith("Inicio"));
         }
 
         static Ajustes Copiar(Ajustes de)

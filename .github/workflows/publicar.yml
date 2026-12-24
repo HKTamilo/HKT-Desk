@@ -16,7 +16,7 @@ jobs:
       - name: Armar ZIP
         shell: pwsh
         run: |
-          foreach ($f in 'HKTDesk.exe', 'HKTDeskBarra2.dll') { if (-not (Test-Path "HKTDesk/$f")) { throw "Falta $f" } }
+          foreach ($f in 'HKTDesk.exe', 'HKTDeskBarra3.dll') { if (-not (Test-Path "HKTDesk/$f")) { throw "Falta $f" } }
           Compress-Archive -Path HKTDesk -DestinationPath HKTDesk.zip
           $h = (Get-FileHash HKTDesk.zip -Algorithm SHA256).Hash.ToLower()
           "$h  HKTDesk.zip" | Out-File HKTDesk.zip.sha256 -Encoding ascii

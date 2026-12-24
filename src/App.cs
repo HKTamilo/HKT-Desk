@@ -18,7 +18,7 @@ using Microsoft.Win32;
 using WF = System.Windows.Forms;
 
 [assembly: AssemblyTitle("HKT Desk")]
-[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyVersion("1.4.0.0")]
 
 namespace HKTDesk
 {
@@ -67,8 +67,11 @@ namespace HKTDesk
 
         static readonly string[] Paleta = { "0F1115", "FFFFFF", "0078D4", "00A3A3", "2E9E5B", "E8A317", "E4572E", "D6336C", "7A4FD0" };
 
+        public static Principal Actual;
+
         public Principal()
         {
+            Actual = this;
             Resources = (ResourceDictionary)XamlReader.Parse(Estilos.Xaml);
             Title = "HKT Desk"; Width = 940; Height = 680; MinWidth = 760; MinHeight = 520;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -91,7 +94,7 @@ namespace HKTDesk
             inicio.Content = "Abrir con Windows"; inicio.Margin = new Thickness(8, 0, 0, 16);
             DockPanel.SetDock(inicio, Dock.Bottom);
             lado.Children.Add(inicio);
-            foreach (var s in new[] { "Estilos", "Barra de tareas", "Tema y color", "Iconos", "Ventanas", "Fondo", "Widgets", "Perfiles" }) menu.Items.Add(s);
+            foreach (var s in new[] { "Estilos", "Barra de tareas", "Tema y color", "Iconos", "Ventanas", "Fondo", "Widgets", "Perfiles", "Inicio" }) menu.Items.Add(s);
             menu.SelectionChanged += delegate { Ir(menu.SelectedIndex); };
             lado.Children.Add(menu);
             Grid.SetRowSpan(lado, 2);
@@ -137,10 +140,13 @@ namespace HKTDesk
             Widget.AbrirGuardados();
             Escritorio.Activar(a.EscritorioEleva);
             Inicio.Activar(a.InicioMac);
+            Isla.Activar(a.Isla);
+            Genio.Activar(a.Genio);
             for (int i = 0; i < Perfiles.Maximo; i++) RegisterHotKey(h, 100 + i, 0x4003, (uint)('1' + i)); // Ctrl+Alt+1 a 9
             horario.Tick += delegate { RevisarHorario(); };
             horario.Start();
             RevisarHorario();
+            Hacer("acceso", () => { Iconos.RegistrarApp(); return null; });
             if (!oculto) Mostrar();
         }
 
@@ -159,6 +165,8 @@ namespace HKTDesk
             VidrioBarra.Cerrar();
             Escritorio.Activar(false);
             Inicio.Activar(false);
+            Isla.Activar(false);
+            Genio.Activar(false);
             foreach (var w in Widget.Abiertos.ToList()) w.Close();
             bandeja.Dispose();
             Application.Current.Shutdown();
@@ -315,7 +323,7 @@ namespace HKTDesk
         int ultima = -1;
         void Ir(int i)
         {
-            Func<UIElement>[] f = { PaginaEstilos, PaginaBarra, PaginaTema, PaginaIconos, PaginaVentanas, PaginaFondo, PaginaWidgets, PaginaPerfiles };
+            Func<UIElement>[] f = { PaginaEstilos, PaginaBarra, PaginaTema, PaginaIconos, PaginaVentanas, PaginaFondo, PaginaWidgets, PaginaPerfiles, PaginaInicio };
             if (i < 0) return;
             pagina.Content = f[i]();
             if (i == ultima || !Widget.Animar) return;
@@ -341,7 +349,7 @@ namespace HKTDesk
             Datos.Guardar();
             string argb = (a.BarraOpacidad * 255 / 100).ToString("X2") + a.BarraColor, modo = a.Vidrio ? "vidrio" : a.BarraModo;
             bool linea = a.BarraLinea; int radio = a.Vidrio ? Math.Min(a.BarraRadio, Vidrio.Radio) : a.BarraRadio, margen = a.BarraMargen;
-            bool iconos = a.IconosElevan;
+            int iconos = !a.IconosElevan ? 0 : a.IconosOla ? 2 : 1;
             Hacer("barra", () =>
             {
                 Barra.Iconos = iconos;
@@ -356,6 +364,8 @@ namespace HKTDesk
             var tarjetas = new WrapPanel { Width = 632, Margin = new Thickness(0, 0, -12, 6) };
             foreach (var e in Estilo.Todos) tarjetas.Children.Add(Tarjeta(e));
             p.Children.Add(tarjetas);
+            Fila(p, "Colores de tu fondo", "Saca la paleta de lo que se ve en el escritorio y la usa en la barra, los widgets, el Inicio y el color de énfasis.", Boton("Aplicar", ColoresDelFondo));
+            if (a.ColoresAntes != null) Fila(p, "Mis colores de antes", null, Boton("Volver", ColoresDeAntes));
             Fila(p, "Original de Windows", "Deshace todos los cambios hechos con HKT Desk.", Boton("Restaurar", Restaurar));
             Fila(p, "Liquid Glass", "Vidrio con desenfoque y brillo en los bordes, para la barra de tareas y los widgets. Se combina con cualquier estilo.", Interruptor(a.Vidrio, CambiarVidrio));
             return p;
@@ -401,6 +411,45 @@ namespace HKTDesk
             Ir(menu.SelectedIndex);
         }
 
+        /// Pinta barra, widgets, Inicio y énfasis con la paleta del fondo. Guarda los colores de antes.
+        public void ColoresDelFondo()
+        {
+            Aviso("Leyendo los colores del fondo…", false);
+            Task.Factory.StartNew(() => HKTDesk.Paleta.DelFondo()).ContinueWith(t =>
+            {
+                if (t.IsFaulted) { Aviso(t.Exception.InnerException.Message, true); return; }
+                var p = t.Result;
+                bool claro = Reg.Entero(Reg.Tema, "SystemUsesLightTheme", 1) == 1;
+                if (a.ColoresAntes == null)
+                    a.ColoresAntes = new Dictionary<string, string> {
+                        { "acento", Sistema.AcentoActual() }, { "modo", a.BarraModo }, { "barra", a.BarraColor }, { "opacidad", a.BarraOpacidad.ToString() },
+                        { "fondo", a.WidgetFondo }, { "texto", a.WidgetTexto }, { "tema", a.InicioTema }, { "inicio", a.InicioColor } };
+                string f = claro ? p.Claro : p.Oscuro;
+                if (a.BarraModo == "normal") a.BarraOpacidad = 70;
+                if (a.BarraModo != "transparente") a.BarraModo = "color";
+                a.BarraColor = a.WidgetFondo = a.InicioColor = f; a.InicioTema = "color";
+                a.WidgetTexto = claro ? p.TextoClaro : p.TextoOscuro;
+                Pintar(p.Acento, "Colores del fondo aplicados");
+            }, TaskScheduler.FromCurrentSynchronizationContext());
+        }
+
+        void ColoresDeAntes()
+        {
+            var c = a.ColoresAntes;
+            a.BarraModo = c["modo"]; a.BarraColor = c["barra"]; a.BarraOpacidad = int.Parse(c["opacidad"]);
+            a.WidgetFondo = c["fondo"]; a.WidgetTexto = c["texto"]; a.InicioTema = c["tema"]; a.InicioColor = c["inicio"];
+            a.ColoresAntes = null;
+            Pintar(c["acento"], "Volvieron tus colores");
+        }
+
+        void Pintar(string acento, string mensaje)
+        {
+            Widget.Repintar();
+            AplicarBarra(!a.Vidrio);
+            Hacer("ace", () => { Sistema.CambiarAcento(acento); return mensaje; });
+            Ir(menu.SelectedIndex);
+        }
+
         UIElement Tarjeta(Estilo e)
         {
             var s = new StackPanel();
@@ -421,7 +470,6 @@ namespace HKTDesk
         UIElement PaginaBarra()
         {
             var p = Pagina("Barra de tareas", "Fondo, forma y botones de la barra en todos los monitores.");
-            Fila(p, "Inicio estilo Mac", "Un panel limpio con buscador y tus aplicaciones. Se abre con la tecla Windows o el botón Inicio; Ctrl + Esc abre el de Windows.", Interruptor(a.InicioMac, v => { a.InicioMac = v; Datos.Guardar(); Inicio.Activar(v); Aviso(v ? "Pulsa la tecla Windows para abrirlo" : "Vuelve el Inicio de Windows", false); }));
             string[] modos = { "normal", "transparente", "color" };
             Fila(p, "Fondo", null, Lista(new[] { "Original de Windows", "Transparente", "Color propio", "Liquid Glass" }, a.Vidrio ? 3 : Math.Max(0, Array.IndexOf(modos, a.BarraModo)), i => { if (i < 3) a.BarraModo = modos[i]; CambiarVidrio(i == 3); Ir(1); }));
             if (a.BarraModo == "transparente" && Reg.Entero(Reg.Tema, "SystemUsesLightTheme", 1) == 1)
@@ -435,7 +483,7 @@ namespace HKTDesk
             Fila(p, "Línea superior", null, Interruptor(a.BarraLinea, v => { a.BarraLinea = v; AplicarBarra(); }));
             Fila(p, "Esquinas redondeadas", a.Vidrio ? "Con Liquid Glass llegan hasta 8 px." : null, Deslizador(0, 24, a.BarraRadio, " px", v => { a.BarraRadio = v; AplicarBarra(); }));
             Fila(p, "Margen a los lados", "Con esquinas redondeadas, la barra parece flotar.", Deslizador(0, 600, a.BarraMargen, " px", v => { a.BarraMargen = v; AplicarBarra(); }));
-            Fila(p, "Iconos que se elevan", "Suben y crecen un poco al pasar el mouse.", Interruptor(a.IconosElevan, v => { a.IconosElevan = v; AplicarBarra(); }));
+            Fila(p, "Iconos al pasar el mouse", "Con la ola también crecen los de al lado, como en el dock de Mac.", Lista(new[] { "Sin animación", "Se eleva uno", "Ola" }, !a.IconosElevan ? 0 : a.IconosOla ? 2 : 1, i => { a.IconosElevan = i > 0; a.IconosOla = i == 2; AplicarBarra(); }));
             Fila(p, "Posición de los iconos", null, Lista(new[] { "Izquierda", "Centro" }, Reg.Entero(Reg.Avanzado, "TaskbarAl", 1),
                 i => Hacer("al", () => { Sistema.OpcionBarra(Reg.Avanzado, "TaskbarAl", i); return "Posición cambiada"; })));
             int b = Reg.Entero(Reg.Busqueda, "SearchboxTaskbarMode", 2);
@@ -445,6 +493,29 @@ namespace HKTDesk
                 v => Hacer("vt", () => { Sistema.OpcionBarra(Reg.Avanzado, "ShowTaskViewButton", v ? 1 : 0); return "Botón cambiado"; })));
             Fila(p, "Ocultar automáticamente", null, Interruptor(Sistema.AutoOcultar, v => Hacer("ao", () => { Sistema.CambiarAutoOcultar(v); return v ? "La barra se ocultará sola" : "La barra queda siempre visible"; })));
             Fila(p, "Reiniciar Explorer", "Úsalo si la barra queda rara. Cierra las carpetas que tengas abiertas.", Boton("Reiniciar", ReiniciarExplorer));
+            return p;
+        }
+
+        UIElement PaginaInicio()
+        {
+            var p = Pagina("Inicio", "Un panel limpio, estilo Mac, con buscador y tus aplicaciones. Se abre con la tecla Windows o el botón Inicio; Ctrl + Esc abre el de Windows. Con clic derecho en una aplicación la fijas, la ocultas o le cambias el icono.");
+            Fila(p, "Inicio estilo Mac", null, Interruptor(a.InicioMac, v => { a.InicioMac = v; Datos.Guardar(); Inicio.Activar(v); Ir(8); Aviso(v ? "Pulsa la tecla Windows para abrirlo" : "Vuelve el Inicio de Windows", false); }));
+            if (!a.InicioMac) return p;
+            Action<Action> cambio = f => { f(); Hacer("inicioMac", () => { Datos.Guardar(); return "Listo. Se verá la próxima vez que lo abras."; }); };
+            Fila(p, "Ver cómo queda", null, Boton("Abrir panel", Inicio.Ver));
+            string[] temas = { "auto", "claro", "oscuro", "color" };
+            Fila(p, "Color de fondo", null, Lista(new[] { "Como Windows", "Claro", "Oscuro", "Color propio" }, Math.Max(0, Array.IndexOf(temas, a.InicioTema)), i => { cambio(() => a.InicioTema = temas[i]); Ir(8); }));
+            if (a.InicioTema == "color") FilaColor(p, "Color", a.InicioColor, false, c => cambio(() => a.InicioColor = c));
+            Fila(p, "Opacidad", "Más baja, se ve más lo que hay detrás.", Deslizador(0, 100, a.InicioOpacidad, " %", v => cambio(() => a.InicioOpacidad = v)));
+            Fila(p, "Esquinas redondeadas", null, Deslizador(0, 40, a.InicioRadio, " px", v => cambio(() => a.InicioRadio = v)));
+            Fila(p, "Tamaño de los iconos", null, Deslizador(36, 88, a.InicioIcono, " px", v => cambio(() => a.InicioIcono = v)));
+            Fila(p, "Columnas", null, Deslizador(4, 12, a.InicioColumnas, "", v => cambio(() => a.InicioColumnas = v)));
+            Fila(p, "Filas", null, Deslizador(2, 8, a.InicioFilas, "", v => cambio(() => a.InicioFilas = v)));
+            Fila(p, "Posición", null, Lista(new[] { "Al centro", "Junto a la barra" }, a.InicioAbajo ? 1 : 0, i => cambio(() => a.InicioAbajo = i == 1)));
+            Fila(p, "Nombres de las aplicaciones", null, Interruptor(!a.InicioSinNombres, v => cambio(() => a.InicioSinNombres = !v)));
+            Fila(p, "Mostrar las más usadas", null, Interruptor(!a.InicioSinUsadas, v => cambio(() => a.InicioSinUsadas = !v)));
+            if (a.InicioOcultas.Count > 0) Fila(p, "Aplicaciones ocultas", a.InicioOcultas.Count == 1 ? "Hay una oculta." : "Hay " + a.InicioOcultas.Count + " ocultas.", Boton("Mostrar todas", () => { cambio(() => a.InicioOcultas.Clear()); Ir(8); }));
+            Fila(p, "Diseño original", "Conserva tus aplicaciones fijas, ocultas e iconos.", Boton("Restablecer", () => { cambio(a.InicioOriginal); Ir(8); }));
             return p;
         }
 
@@ -522,6 +593,7 @@ namespace HKTDesk
         UIElement PaginaVentanas()
         {
             var p = Pagina("Ventanas", "Color y forma de las ventanas. Los programas que dibujan su propia barra de título, como Chrome, solo cambian en el borde y las esquinas. Funciona mientras HKT Desk esté abierto.");
+            Fila(p, "Efecto genio al minimizar", "La ventana se estira y entra en su icono de la barra, como en Mac.", Interruptor(a.Genio, v => { a.Genio = v; Datos.Guardar(); Genio.Activar(v); Aviso(v ? "Minimiza una ventana para verlo" : "Vuelve la animación de Windows", false); }));
             FilaColor(p, "Barra de título", a.VentanaTitulo, true, c => { a.VentanaTitulo = c; AplicarVentanas(); });
             FilaColor(p, "Texto del título", a.VentanaTexto, true, c => { a.VentanaTexto = c; AplicarVentanas(); });
             FilaColor(p, "Borde", a.VentanaBorde, true, c => { a.VentanaBorde = c; AplicarVentanas(); });
@@ -571,10 +643,17 @@ namespace HKTDesk
             gh.TextChanged += delegate { a.GitHub = gh.Text.Trim(); };
             gh.LostFocus += delegate { Datos.Guardar(); };
             Fila(p, "Usuario de GitHub", "Para el widget GitHub. Solo consulta repositorios públicos.", gh);
+            Fila(p, "Isla de arriba", "Una isla negra en el borde de la pantalla con tu uso de Claude, la música, el procesador y la hora. Pasa el mouse para ver el detalle.", Interruptor(a.Isla, v => { a.Isla = v; Datos.Guardar(); Isla.Activar(v); if (v) Isla.Mostrar(); }));
             FilaColor(p, "Color de fondo", a.WidgetFondo, false, c => { a.WidgetFondo = c; Widget.Repintar(); Datos.Guardar(); });
             FilaColor(p, "Color del texto", a.WidgetTexto, false, c => { a.WidgetTexto = c; Widget.Repintar(); Datos.Guardar(); });
             Fila(p, "Opacidad del fondo", null, Deslizador(0, 100, a.WidgetOpacidad, " %", v => { a.WidgetOpacidad = v; Widget.Repintar(); Datos.Guardar(); }));
             Fila(p, "Fijar en su lugar", "Evita moverlos o cambiar su tamaño sin querer.", Interruptor(a.WidgetFijos, v => { a.WidgetFijos = v; Datos.Guardar(); }));
+            foreach (var w0 in Widget.Abiertos.Where(x => x.Conf.Tipo == "Reloj" || x.Conf.Tipo == "Música"))
+            {
+                var uno = w0;
+                bool esReloj = uno.Conf.Tipo == "Reloj";
+                Fila(p, esReloj ? "Diseño del reloj" : "Diseño de la música", null, Lista(esReloj ? new[] { "Digital", "Análogo" } : new[] { "Pelota", "Vinilo" }, uno.Conf.Estilo == null ? 0 : 1, i => uno.Estilar(i == 0 ? null : esReloj ? "analogo" : "vinilo")));
+            }
             var musica = Widget.Abiertos.FirstOrDefault(x => x.Conf.Tipo == "Música");
             if (musica != null)
             {
@@ -631,6 +710,7 @@ namespace HKTDesk
             VidrioBarra.Actualizar();
             Widget.Recargar();
             Escritorio.Activar(a.EscritorioEleva);
+            Isla.Activar(a.Isla); Genio.Activar(a.Genio);
             Hacer("perfil", () => { Perfiles.AplicarSistema(p); return "Perfil " + p.Nombre + " aplicado"; });
             RevisarHorario();
             Ir(menu.SelectedIndex);
@@ -675,6 +755,8 @@ namespace HKTDesk
             Widget.QuitarTodos();
             a.EscritorioEleva = false; Escritorio.Activar(false);
             a.InicioMac = false; Inicio.Activar(false);
+            a.Isla = a.Genio = false; Isla.Activar(false); Genio.Activar(false);
+            a.ColoresAntes = null;
             a.VentanasActivas = false; Ventanas.Aplicar();
             a.VentanaTitulo = a.VentanaTexto = a.VentanaBorde = ""; a.VentanaEsquinas = 0;
             a.TemaAuto = false; deDia = null;

@@ -137,6 +137,8 @@ namespace HKTDesk
 
         static void Pulsar(byte vk, bool baja) { keybd_event(vk, 0, baja ? 0u : 2u, Marca); }
 
+        public static void Ver() { if (panel != null && !panel.Abierto) panel.Alternar(); }
+
         /// Una tecla sin función: hace que Windows no abra su Inicio, y nos deja pasar al frente.
         public static void Muda() { Pulsar(0xE8, true); Pulsar(0xE8, false); }
 
@@ -223,10 +225,13 @@ namespace HKTDesk
 
     class PanelInicio : Window
     {
-        class App { public string Nombre, Clave, Id; public BitmapSource Icono; public bool Extra; }
+        class App { public string Nombre, Clave, Id, Imagen; public int Lado; public BitmapSource Icono; public bool Extra; }
 
-        const double Ancho = 744, Alto = 572, Aire = 44;
-        const int Columnas = 7;
+        const double Aire = 44;
+        double ancho, alto, celdaAncho, celdaAlto;
+        int columnas;
+        static Ajustes A { get { return Datos.A; } }
+        public bool Abierto { get { return abierto; } }
 
         [DllImport("user32")] static extern bool SetForegroundWindow(IntPtr h);
         [DllImport("user32")] static extern IntPtr GetForegroundWindow();
@@ -238,15 +243,17 @@ namespace HKTDesk
         [DllImport("user32")] static extern bool LockWorkStation();
 
         readonly TextBox buscar = new TextBox();
-        readonly TextBlock pista = new TextBlock { Text = "Buscar", IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, FontSize = 17, Margin = new Thickness(2, 0, 0, 0) };
+        readonly TextBlock pista = new TextBlock { Text = "Buscar, calcular o > para comandos", IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, FontSize = 17, Margin = new Thickness(2, 0, 0, 0) };
         readonly StackPanel lista = new StackPanel();
         readonly ScrollViewer rollo;
         readonly ImageBrush detras = new ImageBrush { Stretch = Stretch.Fill };
-        readonly Border tinte = new Border { CornerRadius = new CornerRadius(26) };
-        readonly Border filo = new Border { CornerRadius = new CornerRadius(26), BorderThickness = new Thickness(1), IsHitTestVisible = false };
+        readonly Border tinte = new Border();
+        readonly Border filo = new Border { BorderThickness = new Thickness(1), IsHitTestVisible = false };
         readonly Border caja = new Border { CornerRadius = new CornerRadius(14), Height = 44, Padding = new Thickness(14, 0, 14, 0) };
         readonly ScaleTransform escala = new ScaleTransform(1, 1);
         readonly Grid raiz;
+        readonly Border sombra = new Border { Background = Brushes.Black, Effect = new DropShadowEffect { BlurRadius = 40, ShadowDepth = 10, Direction = 270, Opacity = 0.45 } };
+        readonly Border vidrio = new Border();
         readonly Button energia;
         readonly double k = WF.Screen.PrimaryScreen.Bounds.Width / SystemParameters.PrimaryScreenWidth;
 
@@ -262,7 +269,7 @@ namespace HKTDesk
             Title = "HKT Desk · Inicio";
             WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent; ResizeMode = ResizeMode.NoResize;
             ShowInTaskbar = false; ShowActivated = false; Topmost = true; UseLayoutRounding = true;
-            Width = Ancho + 2 * Aire; Height = Alto + 2 * Aire; Left = Top = -9000;
+            Left = Top = -9000;
             FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
             Resources = (ResourceDictionary)XamlReader.Parse(Xaml);
 
@@ -284,14 +291,15 @@ namespace HKTDesk
             DockPanel.SetDock(arriba, Dock.Top); cuerpo.Children.Add(arriba); cuerpo.Children.Add(rollo);
 
             raiz = new Grid { Margin = new Thickness(Aire), RenderTransform = escala, RenderTransformOrigin = new Point(0.5, 0.5) };
-            raiz.Children.Add(new Border { CornerRadius = new CornerRadius(26), Background = Brushes.Black, Effect = new DropShadowEffect { BlurRadius = 40, ShadowDepth = 10, Direction = 270, Opacity = 0.45 } });
-            raiz.Children.Add(new Border { CornerRadius = new CornerRadius(26), Background = detras });
+            vidrio.Background = detras;
+            raiz.Children.Add(sombra); raiz.Children.Add(vidrio);
             tinte.Child = cuerpo; raiz.Children.Add(tinte); raiz.Children.Add(filo);
             Content = raiz;
 
             buscar.TextChanged += delegate { pista.Visibility = buscar.Text == "" ? Visibility.Visible : Visibility.Hidden; Pintar(); };
             PreviewKeyDown += AlTeclear;
             Deactivated += delegate { Cerrar(); };
+            Medir(WF.Screen.PrimaryScreen.WorkingArea);
             h = new WindowInteropHelper(this).EnsureHandle();
             SetWindowLong(h, -20, GetWindowLong(h, -20) | 0x80); // fuera de Alt+Tab
             Cargar();
@@ -320,6 +328,8 @@ namespace HKTDesk
         {
             if (cargando) return;
             cargando = true;
+            int lado = (int)Math.Ceiling(A.InicioIcono * 2 * k);
+            var propias = new Dictionary<string, string>(A.InicioImagenes);
             var t = new Thread(() =>
             {
                 var l = new List<App>();
@@ -339,7 +349,9 @@ namespace HKTDesk
                     foreach (var x in l)
                     {
                         App v;
-                        x.Icono = antes.TryGetValue(x.Id + "|" + x.Nombre, out v) && v.Icono != null ? v.Icono : Iconos.DeApp(x.Id, 96);
+                        propias.TryGetValue(x.Id, out x.Imagen); x.Lado = lado;
+                        if (antes.TryGetValue(x.Id + "|" + x.Nombre, out v) && v.Icono != null && v.Lado == lado && v.Imagen == x.Imagen) x.Icono = v.Icono;
+                        else x.Icono = Achicar(DeArchivo(x.Imagen) ?? Iconos.DeApp(x.Id, 256), lado);
                     }
                 }
                 catch (Exception) { l = null; } // se queda la lista anterior y se reintenta al abrir
@@ -348,14 +360,39 @@ namespace HKTDesk
                     cargando = false;
                     if (l == null) return;
                     cargadas = DateTime.Now;
-                    bool igual = l.Count == apps.Count && l.Zip(apps, (a, b) => a.Id == b.Id && a.Nombre == b.Nombre).All(x => x);
+                    bool igual = l.Count == apps.Count && l.Zip(apps, (a, b) => a.Id == b.Id && a.Nombre == b.Nombre && a.Icono == b.Icono).All(x => x);
                     if (igual && l != apps) return;
                     apps = l;
-                    Pintar();
+                    if (abierto) Pintar();
                 }));
             }) { IsBackground = true };
             t.SetApartmentState(ApartmentState.STA);
             t.Start();
+        }
+
+        /// El dibujo grande llevado una sola vez al doble del tamaño en que se ve: nítido, también al crecer.
+        static BitmapSource Achicar(BitmapSource i, int lado)
+        {
+            if (i == null) return null;
+            double e = Math.Min((double)lado / i.PixelWidth, (double)lado / i.PixelHeight), w = i.PixelWidth * e, hh = i.PixelHeight * e;
+            var v = new DrawingVisual();
+            RenderOptions.SetBitmapScalingMode(v, BitmapScalingMode.HighQuality);
+            using (var d = v.RenderOpen()) d.DrawImage(i, new Rect((lado - w) / 2, (lado - hh) / 2, w, hh));
+            var r = new RenderTargetBitmap(lado, lado, 96, 96, PixelFormats.Pbgra32);
+            r.Render(v);
+            r.Freeze();
+            return r;
+        }
+
+        static BitmapSource DeArchivo(string f)
+        {
+            if (f == null) return null;
+            try
+            {
+                using (var m = System.IO.File.OpenRead(f))
+                    return BitmapDecoder.Create(m, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames.OrderByDescending(x => x.PixelWidth).First();
+            }
+            catch (Exception) { return null; } // borrada o dañada: vuelve el icono de la aplicación
         }
 
         void Pintar()
@@ -364,23 +401,103 @@ namespace HKTDesk
             string q = Plano(buscar.Text.Trim());
             if (q == "")
             {
-                var usos = Datos.A.InicioUsos;
-                var mas = apps.Where(x => usos.ContainsKey(x.Id)).OrderByDescending(x => usos[x.Id]).Take(Columnas).ToList();
-                if (mas.Count > 0) { Titulo("Más usadas"); Grupo(mas); Titulo("Todas"); }
-                Grupo(apps.Where(x => !x.Extra));
+                var usos = A.InicioUsos;
+                var fijas = A.InicioFijas.Select(i => apps.FirstOrDefault(x => x.Id == i)).Where(x => x != null).ToList();
+                var mas = A.InicioSinUsadas ? new List<App>() : apps.Where(x => usos.ContainsKey(x.Id) && !fijas.Contains(x) && !A.InicioOcultas.Contains(x.Id)).OrderByDescending(x => usos[x.Id]).Take(columnas).ToList();
+                if (fijas.Count > 0) { Titulo("Fijas"); Grupo(fijas); }
+                if (mas.Count > 0) { Titulo("Más usadas"); Grupo(mas); }
+                if (fijas.Count + mas.Count > 0) Titulo("Todas");
+                Grupo(apps.Where(x => !x.Extra && !A.InicioOcultas.Contains(x.Id)));
             }
             else
             {
                 var r = apps.Where(x => x.Clave.Contains(q))
-                    .OrderBy(x => x.Extra).ThenBy(x => x.Clave.StartsWith(q) ? 0 : x.Clave.Contains(" " + q) ? 1 : 2).ThenBy(x => x.Clave).Take(Columnas * 6).ToList();
-                Grupo(r);
+                    .OrderBy(x => x.Extra).ThenBy(x => x.Clave.StartsWith(q) ? 0 : x.Clave.Contains(" " + q) ? 1 : 2).ThenBy(x => x.Clave).Take(columnas * 6).ToList();
                 string texto = buscar.Text.Trim();
-                var b = new Button { Style = (Style)Resources["Linea"], Content = "Buscar “" + texto + "” en archivos", Focusable = false, Margin = new Thickness(0, 8, 0, 8) };
-                b.Click += delegate { Lanzar("search-ms:query=" + Uri.EscapeDataString(texto)); };
-                lista.Children.Add(b); celdas.Add(b);
+                bool orden = texto.StartsWith(">");
+                if (orden) { q = q.Substring(1).Trim(); r.Clear(); }
+                string cuenta = orden ? null : Calculo.Resolver(texto);
+                if (cuenta != null)
+                    Linea("\uE8EF", "= " + cuenta, "Copiar", 20, b => { Clipboard.SetDataObject(cuenta, true); Cerrar(); });
+                Grupo(r);
+                if (orden)
+                    foreach (var o in Ordenes.Where(x => (x.Nombre + " " + x.Claves).Split(' ').Any(p => Plano(p).StartsWith(q)) || Plano(x.Nombre).Contains(q)))
+                    {
+                        var una = o;
+                        bool seguro = !una.Delicada;
+                        Linea(una.Glifo, una.Nombre, null, 14, b =>
+                        {
+                            // Lo que cierra tus programas pide una segunda pulsación.
+                            if (!seguro) { seguro = true; ((TextBlock)((DockPanel)b.Content).Children[1]).Text = "Pulsa otra vez para " + char.ToLower(una.Nombre[0]) + una.Nombre.Substring(1); return; }
+                            Cerrar(); una.Hacer();
+                        });
+                    }
+                else
+                {
+                    if (q.Length > 1)
+                        foreach (var a in AjustesWindows.Where(x => (x[0] + " " + x[1]).Split(' ').Any(p => Plano(p).StartsWith(q)) || Plano(x[0]).Contains(q)).Take(3))
+                        {
+                            string uri = a[2];
+                            Linea("\uE713", a[0], "Configuración", 14, b => Lanzar(uri));
+                        }
+                    Linea("\uE721", "Buscar “" + texto + "” en archivos", null, 14, b => Lanzar("search-ms:query=" + Uri.EscapeDataString(texto)));
+                }
                 Elegir(0);
             }
             rollo.ScrollToTop();
+        }
+
+        class Orden { public string Nombre, Claves, Glifo; public bool Delicada; public Action Hacer; }
+
+        static readonly Orden[] Ordenes =
+        {
+            new Orden { Nombre = "Tema oscuro", Claves = "noche negro", Glifo = "\uE708", Hacer = () => Tema(false) },
+            new Orden { Nombre = "Tema claro", Claves = "dia blanco", Glifo = "\uE706", Hacer = () => Tema(true) },
+            new Orden { Nombre = "Colores del fondo", Claves = "paleta wallpaper", Glifo = "\uE790", Hacer = () => Principal.Actual.ColoresDelFondo() },
+            new Orden { Nombre = "Abrir HKT Desk", Claves = "ajustes personalizar", Glifo = "\uE771", Hacer = () => Principal.Actual.Mostrar() },
+            new Orden { Nombre = "Bloquear", Claves = "", Glifo = "\uE72E", Hacer = () => LockWorkStation() },
+            new Orden { Nombre = "Suspender", Claves = "dormir", Glifo = "\uE708", Hacer = () => WF.Application.SetSuspendState(WF.PowerState.Suspend, false, false) },
+            new Orden { Nombre = "Cerrar sesión", Claves = "salir", Glifo = "\uF3B1", Delicada = true, Hacer = () => Apagado("/l") },
+            new Orden { Nombre = "Reiniciar", Claves = "", Glifo = "\uE777", Delicada = true, Hacer = () => Apagado("/r /t 0") },
+            new Orden { Nombre = "Apagar", Claves = "", Glifo = "\uE7E8", Delicada = true, Hacer = () => Apagado("/s /t 0") }
+        };
+
+        static void Tema(bool claro)
+        {
+            Datos.A.TemaAuto = false; // si no, la hora lo desharía
+            Datos.Guardar();
+            ThreadPool.QueueUserWorkItem(delegate { Sistema.Tema("SystemUsesLightTheme", claro); Sistema.Tema("AppsUseLightTheme", claro); });
+        }
+
+        static readonly string[][] AjustesWindows = new[]
+        {
+            "Bluetooth y dispositivos|mouse audifonos parear|bluetooth", "Wi-Fi|wifi internet red|network-wifi", "Red e Internet|ethernet conexion|network-status", "VPN||network-vpn",
+            "Pantalla|resolucion monitor brillo escala hz|display", "Luz nocturna|noche|nightlight", "Sonido|audio parlante microfono volumen|sound", "Notificaciones|avisos|notifications",
+            "Asistencia de concentración|no molestar|quiethours", "Energía y batería|bateria suspension|powersleep", "Almacenamiento|disco espacio|storagesense", "Multitarea|ventanas acoplar|multitasking",
+            "Información del sistema|pc version windows ram|about", "Fondo de escritorio|wallpaper personalizar|personalization-background", "Colores|tema acento|colors", "Pantalla de bloqueo||lockscreen",
+            "Barra de tareas||taskbar", "Aplicaciones instaladas|desinstalar programas|appsfeatures", "Aplicaciones predeterminadas|navegador|defaultapps", "Aplicaciones de inicio|arranque|startupapps",
+            "Cuentas|usuario perfil|yourinfo", "Opciones de inicio de sesión|pin clave contraseña huella|signinoptions", "Fecha y hora|reloj zona|dateandtime", "Idioma y región|teclado|regionlanguage",
+            "Modo de juego|gaming juegos|gaming-gamemode", "Mouse|raton puntero cursor|mousetouchpad", "Impresoras|escaner imprimir|printers", "Windows Update|actualizar actualizaciones|windowsupdate",
+            "Privacidad y seguridad|permisos|privacy", "Cámara|webcam|privacy-webcam", "Micrófono|voz|privacy-microphone", "Seguridad de Windows|antivirus defender|windowsdefender"
+        }.Select(x => { var p = x.Split('|'); p[2] = "ms-settings:" + p[2]; return p; }).ToArray();
+
+        /// Resultado de una línea: glifo, texto y, a la derecha, qué es.
+        void Linea(string glifo, string texto, string nota, double tam, Action<Button> f)
+        {
+            var d = new DockPanel();
+            d.Children.Add(new TextBlock { Text = glifo, FontFamily = Glifos, FontSize = 16, Width = 32, VerticalAlignment = VerticalAlignment.Center, Opacity = 0.75 });
+            var t = new TextBlock { Text = texto, FontSize = tam, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+            d.Children.Add(t);
+            if (nota != null)
+            {
+                var n = new TextBlock { Text = nota, FontSize = 12.5, Opacity = 0.6, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+                DockPanel.SetDock(n, Dock.Right);
+                d.Children.Insert(1, n);
+            }
+            var b = new Button { Style = (Style)Resources["Linea"], Content = d, Focusable = false };
+            AutomationProperties.SetName(b, texto);
+            b.Click += delegate { f(b); };
+            lista.Children.Add(b); celdas.Add(b);
         }
 
         void Titulo(string s)
@@ -390,18 +507,20 @@ namespace HKTDesk
 
         void Grupo(IEnumerable<App> l)
         {
-            var w = new WrapPanel { ItemWidth = 100, ItemHeight = 112 };
+            int t = A.InicioIcono;
+            var w = new WrapPanel { ItemWidth = celdaAncho, ItemHeight = celdaAlto };
             foreach (var x in l)
             {
                 var una = x;
                 var s = new StackPanel();
-                var img = new Image { Source = x.Icono, Width = 52, Height = 52, Margin = new Thickness(0, 10, 0, 7), RenderTransformOrigin = new Point(0.5, 0.9), RenderTransform = new ScaleTransform(1, 1) };
+                var img = new Image { Source = x.Icono, Width = t, Height = t, Margin = new Thickness(0, 10, 0, 7), RenderTransformOrigin = new Point(0.5, 0.9), RenderTransform = new ScaleTransform(1, 1) };
                 RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
                 s.Children.Add(img);
-                s.Children.Add(new TextBlock { Text = x.Nombre, FontSize = 12, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, LineHeight = 15, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, MaxHeight = 30, Margin = new Thickness(5, 0, 5, 0) });
+                if (!A.InicioSinNombres) s.Children.Add(new TextBlock { Text = x.Nombre, FontSize = 12, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, LineHeight = 15, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, MaxHeight = 30, Margin = new Thickness(5, 0, 5, 0) });
                 var b = new Button { Style = (Style)Resources["App"], Content = s, Focusable = false, ToolTip = x.Nombre };
                 AutomationProperties.SetName(b, x.Nombre);
                 b.Click += delegate { Abrir(una); };
+                b.PreviewMouseRightButtonUp += (o, e) => { e.Handled = true; OpcionesDe(una, b); };
                 b.MouseEnter += delegate { Crecer(img, 1.13); };
                 b.MouseLeave += delegate { Crecer(img, 1); };
                 w.Children.Add(b); celdas.Add(b);
@@ -465,15 +584,52 @@ namespace HKTDesk
             Cerrar();
         }
 
-        void Opciones()
+        ContextMenu Menu(UIElement junto, bool cierra, out Action<string, Action> op)
         {
-            var m = new ContextMenu { Style = (Style)Resources["Menu"], PlacementTarget = energia, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom, Background = Fondo(true), Foreground = Foreground };
-            Action<string, Action> op = (t, f) =>
+            var m = new ContextMenu { Style = (Style)Resources["Menu"], PlacementTarget = junto, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom, Background = Fondo(true), Foreground = Foreground };
+            op = (t, f) =>
             {
                 var i = new MenuItem { Header = t, Style = (Style)Resources["Opcion"] };
-                i.Click += delegate { Cerrar(); f(); };
+                i.Click += delegate { if (cierra) Cerrar(); f(); };
                 m.Items.Add(i);
             };
+            return m;
+        }
+
+        /// Clic derecho en una aplicación.
+        void OpcionesDe(App x, Button b)
+        {
+            Action<string, Action> op;
+            var m = Menu(b, false, out op);
+            Action<Action> cambiar = f => { f(); Datos.Guardar(); double y = rollo.VerticalOffset; Pintar(); rollo.ScrollToVerticalOffset(y); };
+            if (A.InicioFijas.Contains(x.Id)) op("Quitar de Fijas", () => cambiar(() => A.InicioFijas.Remove(x.Id)));
+            else op("Fijar arriba", () => cambiar(() => { A.InicioOcultas.Remove(x.Id); A.InicioFijas.Add(x.Id); }));
+            if (A.InicioOcultas.Contains(x.Id)) op("Volver a mostrar", () => cambiar(() => A.InicioOcultas.Remove(x.Id)));
+            else op("Ocultar", () => cambiar(() => { A.InicioFijas.Remove(x.Id); A.InicioOcultas.Add(x.Id); }));
+            op("Cambiar icono…", () => CambiarIcono(x));
+            if (A.InicioImagenes.ContainsKey(x.Id)) op("Volver al icono original", () => { A.InicioImagenes.Remove(x.Id); Datos.Guardar(); Cargar(); });
+            m.IsOpen = true;
+        }
+
+        void CambiarIcono(App x)
+        {
+            Cerrar();
+            var d = new Microsoft.Win32.OpenFileDialog { Title = "Icono para " + x.Nombre, Filter = "Imágenes|*.png;*.ico;*.jpg;*.jpeg;*.bmp" };
+            if (d.ShowDialog() != true) return;
+            string dir = System.IO.Path.Combine(Datos.Carpeta, "iconos");
+            System.IO.Directory.CreateDirectory(dir);
+            string copia = System.IO.Path.Combine(dir, Guid.NewGuid().ToString("N") + System.IO.Path.GetExtension(d.FileName));
+            System.IO.File.Copy(d.FileName, copia);
+            A.InicioImagenes[x.Id] = copia;
+            Datos.Guardar();
+            Mostrar();
+            Cargar();
+        }
+
+        void Opciones()
+        {
+            Action<string, Action> op;
+            var m = Menu(energia, true, out op);
             op("Configuración", () => Lanzar("ms-settings:"));
             op("Inicio de Windows", Inicio.AbrirOriginal);
             m.Items.Add(new Separator { Style = (Style)Resources["Raya"] });
@@ -491,12 +647,22 @@ namespace HKTDesk
         }
 
         // ---------- abrir y cerrar ----------
-        static bool Claro { get { return Reg.Entero(Reg.Tema, "SystemUsesLightTheme", 1) == 1; } }
+        static bool Claro
+        {
+            get
+            {
+                if (A.InicioTema == "claro") return true;
+                if (A.InicioTema == "oscuro") return false;
+                if (A.InicioTema != "color") return Reg.Entero(Reg.Tema, "SystemUsesLightTheme", 1) == 1;
+                var c = Widget.Rgb(A.InicioColor); // letras oscuras sobre colores claros
+                return c.R * 0.299 + c.G * 0.587 + c.B * 0.114 > 150;
+            }
+        }
 
         static Brush Fondo(bool solido)
         {
-            var c = Claro ? Color.FromRgb(0xF6, 0xF6, 0xF8) : Color.FromRgb(0x1E, 0x1E, 0x22);
-            c.A = solido ? (byte)0xF6 : Claro ? (byte)0xA8 : (byte)0x94;
+            var c = A.InicioTema == "color" ? Widget.Rgb(A.InicioColor) : Claro ? Color.FromRgb(0xF6, 0xF6, 0xF8) : Color.FromRgb(0x1E, 0x1E, 0x22);
+            c.A = solido ? (byte)0xF6 : (byte)(A.InicioOpacidad * 255 / 100);
             return new SolidColorBrush(c);
         }
 
@@ -513,16 +679,29 @@ namespace HKTDesk
             filo.BorderBrush = new SolidColorBrush(claro ? Color.FromArgb(0x90, 255, 255, 255) : Color.FromArgb(0x38, 255, 255, 255));
         }
 
+        void Medir(System.Drawing.Rectangle a)
+        {
+            celdaAncho = A.InicioIcono + 48; celdaAlto = A.InicioIcono + (A.InicioSinNombres ? 24 : 60);
+            // Nunca más grande que la pantalla.
+            columnas = Math.Max(3, Math.Min(A.InicioColumnas, (int)((a.Width / k - 80) / celdaAncho)));
+            int filas = Math.Max(2, Math.Min(A.InicioFilas, (int)((a.Height / k - 140) / celdaAlto)));
+            ancho = columnas * celdaAncho + 44; alto = filas * celdaAlto + 118;
+            Width = ancho + 2 * Aire; Height = alto + 2 * Aire;
+            sombra.CornerRadius = vidrio.CornerRadius = tinte.CornerRadius = filo.CornerRadius = new CornerRadius(A.InicioRadio);
+        }
+
         public void Alternar() { if (abierto) Cerrar(); else Mostrar(); }
 
         void Mostrar()
         {
             abierto = true;
-            if ((DateTime.Now - cargadas).TotalSeconds > 60) Cargar();
+            if ((DateTime.Now - cargadas).TotalSeconds > 60 || apps.Any(x => x.Lado != 0 && x.Lado != (int)Math.Ceiling(A.InicioIcono * 2 * k))) Cargar();
             var a = WF.Screen.FromPoint(WF.Cursor.Position).WorkingArea;
-            Left = (a.Left + a.Width / 2.0) / k - Width / 2;
-            Top = (a.Top + a.Height / 2.0) / k - Height / 2;
-            detras.ImageSource = Borroso((int)((Left + Aire) * k), (int)((Top + Aire) * k), (int)(Ancho * k), (int)(Alto * k));
+            Medir(a);
+            Left = Math.Round((a.Left + a.Width / 2.0) / k - Width / 2);
+            Top = Math.Round(A.InicioAbajo ? a.Bottom / k - 12 + Aire - Height : (a.Top + a.Height / 2.0) / k - Height / 2);
+            raiz.RenderTransformOrigin = new Point(0.5, A.InicioAbajo ? 1 : 0.5);
+            detras.ImageSource = Borroso((int)((Left + Aire) * k), (int)((Top + Aire) * k), (int)(ancho * k), (int)(alto * k));
             Vestir();
             if (buscar.Text != "") buscar.Clear(); else Pintar();
             Mover(1, 1.0, 0.94, 230);

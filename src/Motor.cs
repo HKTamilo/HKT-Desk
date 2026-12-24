@@ -20,6 +20,7 @@ namespace HKTDesk
         public double Y { get; set; }
         public double Escala { get; set; }
         public string Dato { get; set; }
+        public string Estilo { get; set; }   // null es el original
     }
 
     public class Ajustes
@@ -32,11 +33,34 @@ namespace HKTDesk
         public int BarraRadio { get; set; }
         public int BarraMargen { get; set; }
         public bool IconosElevan { get; set; }
+        public bool IconosOla { get; set; }   // los vecinos también crecen
         public bool EscritorioEleva { get; set; }
+        public bool Isla { get; set; }
+        public bool Genio { get; set; }
+        public string AccesoDe { get; set; } // programa al que apunta el acceso del menú Inicio
 
         /// Menú Inicio propio, y cuántas veces se abrió cada aplicación desde él.
         public bool InicioMac { get; set; }
         public Dictionary<string, int> InicioUsos { get; set; }
+        public int InicioIcono { get; set; }
+        public int InicioColumnas { get; set; }
+        public int InicioFilas { get; set; }
+        public int InicioRadio { get; set; }
+        public int InicioOpacidad { get; set; }
+        public string InicioTema { get; set; }   // auto, claro, oscuro o color
+        public string InicioColor { get; set; }
+        public bool InicioAbajo { get; set; }
+        public bool InicioSinNombres { get; set; }
+        public bool InicioSinUsadas { get; set; }
+        public List<string> InicioFijas { get; set; }
+        public List<string> InicioOcultas { get; set; }
+        public Dictionary<string, string> InicioImagenes { get; set; }
+
+        public void InicioOriginal()
+        {
+            InicioIcono = 52; InicioColumnas = 7; InicioFilas = 4; InicioRadio = 26; InicioOpacidad = 60;
+            InicioTema = "auto"; InicioColor = "1E1E22"; InicioAbajo = InicioSinNombres = InicioSinUsadas = false;
+        }
 
         /// Liquid Glass: reemplaza el fondo de la barra y de los widgets.
         public bool Vidrio { get; set; }
@@ -52,6 +76,9 @@ namespace HKTDesk
         public int WidgetOpacidad { get; set; }
         public bool WidgetFijos { get; set; }
         public List<WidgetConf> Widgets { get; set; }
+
+        /// Colores que había antes de usar los del fondo, para poder volver.
+        public Dictionary<string, string> ColoresAntes { get; set; }
 
         public string Notas { get; set; }
         public string GitHub { get; set; }
@@ -69,6 +96,8 @@ namespace HKTDesk
             Notas = ""; GitHub = ""; HoraDia = 7; HoraNoche = 20;
             Perfiles = new List<Perfil>();
             InicioUsos = new Dictionary<string, int>();
+            InicioFijas = new List<string>(); InicioOcultas = new List<string>(); InicioImagenes = new Dictionary<string, string>();
+            InicioOriginal();
         }
     }
 
@@ -86,7 +115,7 @@ namespace HKTDesk
     {
         public static readonly string Base = AppDomain.CurrentDomain.BaseDirectory;
         public static readonly string Carpeta = Path.Combine(Base, "datos");
-        public static readonly string Dll = Path.Combine(Base, "HKTDeskBarra2.dll");
+        public static readonly string Dll = Path.Combine(Base, "HKTDeskBarra3.dll");
         static string ArchAjustes { get { return Path.Combine(Carpeta, "ajustes.json"); } }
         static string ArchOriginal { get { return Path.Combine(Carpeta, "original.json"); } }
         static readonly object candado = new object();
@@ -424,6 +453,22 @@ namespace HKTDesk
             dynamic sh = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
             return sh.CreateShortcut(ruta);
         }
+        /// Deja la app en el menú Inicio, para encontrarla al buscarla. Si después borras el acceso, no lo repone,
+        /// salvo que el programa haya cambiado de carpeta.
+        public static void RegistrarApp()
+        {
+            string exe = System.Reflection.Assembly.GetExecutingAssembly().Location;
+            if (exe.Equals(Datos.A.AccesoDe, StringComparison.OrdinalIgnoreCase)) return;
+            dynamic a = Acceso(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "HKT Desk.lnk"));
+            a.TargetPath = exe;
+            a.WorkingDirectory = Path.GetDirectoryName(exe);
+            a.IconLocation = exe + ",0";
+            a.Description = "Personaliza la barra, los iconos y el escritorio";
+            a.Save();
+            Datos.A.AccesoDe = exe;
+            Datos.Guardar();
+        }
+
         static string LeerAcceso(string ruta) { return (string)Acceso(ruta).IconLocation; }
         public static void EscribirAcceso(string ruta, string icono)
         {
@@ -671,7 +716,15 @@ namespace HKTDesk
                 int filas;
                 try { filas = GetDIBits(dc, h, 0, (uint)b.Alto, px, ref c, 0); } finally { ReleaseDC(IntPtr.Zero, dc); }
                 if (filas == 0) return null;
-                img = System.Windows.Media.Imaging.BitmapSource.Create(b.Ancho, b.Alto, 96, 96, System.Windows.Media.PixelFormats.Pbgra32, null, px, b.Ancho * 4);
+                // Según el icono, el color ya viene multiplicado por la transparencia o no. Si algún color la supera, no lo está.
+                bool directo = false, vacio = true;
+                for (int j = 0; j < px.Length; j += 4)
+                {
+                    if (px[j + 3] != 0) vacio = false;
+                    if (px[j] > px[j + 3] || px[j + 1] > px[j + 3] || px[j + 2] > px[j + 3]) directo = true;
+                }
+                var formato = vacio ? System.Windows.Media.PixelFormats.Bgr32 : directo ? System.Windows.Media.PixelFormats.Bgra32 : System.Windows.Media.PixelFormats.Pbgra32;
+                img = System.Windows.Media.Imaging.BitmapSource.Create(b.Ancho, b.Alto, 96, 96, formato, null, px, b.Ancho * 4);
             }
             finally { DeleteObject(h); }
             return img;
@@ -688,8 +741,23 @@ namespace HKTDesk
             IntPtr h;
             if (((IFabricaImagen)o).GetImage(new System.Drawing.Size(t, t), 4, out h) < 0) return null; // 4: solo el icono
             var img = Mapa(h);
+            if (img != null && t > 48 && Enmarcado(img)) return DeApp(app, 48);
             if (img != null) img.Freeze();
             return img;
+        }
+
+        /// Si solo hay un icono pequeño, Windows lo centra en un marco vacío. Se nota porque alrededor del centro no hay nada.
+        static bool Enmarcado(System.Windows.Media.Imaging.BitmapSource i)
+        {
+            var c = new System.Windows.Media.Imaging.FormatConvertedBitmap(i, System.Windows.Media.PixelFormats.Bgra32, null, 0);
+            int w = c.PixelWidth, h = c.PixelHeight;
+            var px = new byte[w * h * 4];
+            c.CopyPixels(px, w * 4, 0);
+            int a = w / 20, b = w * 3 / 10; // franja entre el marco y el centro
+            for (int y = a; y < h - a; y++)
+                for (int x = a; x < w - a; x++)
+                    if ((x < b || x >= w - b || y < b || y >= h - b) && px[(y * w + x) * 4 + 3] > 60) return false;
+            return true;
         }
 
         static System.Windows.Media.Imaging.BitmapSource Flecha(int i)

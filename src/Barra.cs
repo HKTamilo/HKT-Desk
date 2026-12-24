@@ -9,12 +9,12 @@ namespace HKTDesk
     /// Carga HKTDeskBarra.dll en Explorer y le manda la apariencia de la barra de tareas.
     public static class Barra
     {
-        public static string Clase = "HKTDeskBarraWnd2";
+        public static string Clase = "HKTDeskBarraWnd3";
         /// Módulos de versiones anteriores, que siguen cargados hasta que Explorer se reinicie.
-        static readonly string[] Anteriores = { "HKTDeskBarraWnd1" };
+        static readonly string[,] Anteriores = { { "HKTDeskBarraWnd1", "normal|00000000|1|0|0" }, { "HKTDeskBarraWnd2", "normal|00000000|1|0|0|0" } };
 
-        /// Los iconos se elevan al pasar el mouse.
-        public static bool Iconos;
+        /// Al pasar el mouse: 0 nada, 1 se eleva el icono, 2 ola con los vecinos.
+        public static int Iconos;
         static readonly Guid Clsid = new Guid("6F0B7C52-3C1B-4B0E-9A57-2D1E5A6C9E41");
         const int NoEncontrado = unchecked((int)0x80070490);
 
@@ -37,7 +37,7 @@ namespace HKTDesk
 
         static void Conectar(string dll)
         {
-            if (!File.Exists(dll)) throw new FileNotFoundException("Falta HKTDeskBarra2.dll junto al programa.", dll);
+            if (!File.Exists(dll)) throw new FileNotFoundException("Falta HKTDeskBarra3.dll junto al programa.", dll);
             IntPtr barra = FindWindowEx(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", null);
             if (barra == IntPtr.Zero) throw new InvalidOperationException("No encuentro la barra de tareas.");
             uint pid;
@@ -54,14 +54,14 @@ namespace HKTDesk
             IntPtr v = Ventana();
             if (v == IntPtr.Zero)
             {
-                foreach (var c in Anteriores) Apagar(c);
+                for (int i = 0; i < Anteriores.GetLength(0); i++) Apagar(Anteriores[i, 0], Anteriores[i, 1]);
                 Conectar(dll);
                 for (int i = 0; i < 50 && (v = Ventana()) == IntPtr.Zero; i++) Thread.Sleep(100);
                 if (v == IntPtr.Zero)
                     throw new InvalidOperationException("El módulo no encontró el fondo de la barra. Puede que esta versión de Windows la dibuje de otra forma.");
                 Thread.Sleep(400); // deja que termine de recorrer el árbol visual
             }
-            long n = Mandar(v, string.Join("|", modo, argb, linea ? "1" : "0", radio.ToString(), margen.ToString(), Iconos ? "1" : "0"));
+            long n = Mandar(v, string.Join("|", modo, argb, linea ? "1" : "0", radio.ToString(), margen.ToString(), Iconos.ToString()));
             if (n < 0) throw new Win32Exception((int)n, "Windows rechazó ese estilo (0x" + ((int)n).ToString("X8") + ").");
             if (n == 0) throw new InvalidOperationException("No había ninguna barra que cambiar.");
             modoPrevio = modo; argbPrevio = argb; radioPrevio = radio; margenPrevio = margen;
@@ -83,11 +83,11 @@ namespace HKTDesk
         }
 
         /// Un módulo anterior devuelve la barra a su estado para que no compita con el nuevo.
-        static void Apagar(string clase)
+        static void Apagar(string clase, string normal)
         {
             IntPtr v = FindWindowEx(new IntPtr(-3), IntPtr.Zero, clase, null);
             if (v == IntPtr.Zero) return;
-            try { Mandar(v, "normal|00000000|1|0|0"); } catch (TimeoutException) { }
+            try { Mandar(v, normal); } catch (TimeoutException) { }
         }
 
         static string modoPrevio, argbPrevio;
@@ -122,7 +122,7 @@ namespace HKTDesk
         /// Solo toca la barra si el módulo ya está cargado.
         public static void Normal(string dll)
         {
-            Iconos = false;
+            Iconos = 0;
             if (Ventana() != IntPtr.Zero) Aplicar(dll, "normal", "00000000", true, 0, 0);
         }
     }

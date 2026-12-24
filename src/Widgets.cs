@@ -420,6 +420,15 @@ namespace HKTDesk
                 i.Click += delegate { Conf.Escala = e; Estilo(); Datos.Guardar(); };
                 m.Items.Add(i);
             }
+            var diseños = Conf.Tipo == "Música" ? new[] { "Pelota", null, "Vinilo", "vinilo" } : Conf.Tipo == "Reloj" ? new[] { "Digital", null, "Análogo", "analogo" } : new string[0];
+            if (diseños.Length > 0) m.Items.Add(new Separator());
+            for (int k = 0; k < diseños.Length; k += 2)
+            {
+                string estilo = diseños[k + 1];
+                var i = new MenuItem { Header = diseños[k], IsChecked = Conf.Estilo == estilo };
+                i.Click += delegate { Estilar(estilo); };
+                m.Items.Add(i);
+            }
             if (Conf.Tipo == "Música")
             {
                 m.Items.Add(new Separator());
@@ -470,8 +479,51 @@ namespace HKTDesk
             }
         }
 
+        /// Cambia el diseño del widget sin moverlo de su lugar.
+        public void Estilar(string estilo)
+        {
+            if (Conf.Estilo == estilo) return;
+            Conf.Estilo = estilo;
+            Abiertos.Remove(this);
+            Close();
+            Abrir(Conf);
+            Datos.Guardar();
+            if (Cambio != null) Cambio();
+        }
+
+        UIElement CrearAnalogo()
+        {
+            const double L = 176;
+            var c = new Canvas { Width = L, Height = L };
+            Func<double, double, double, double, double, System.Windows.Shapes.Line> raya = (y1, y2, grosor, opacidad, angulo) =>
+            {
+                var l = new System.Windows.Shapes.Line { X1 = L / 2, X2 = L / 2, Y1 = y1, Y2 = y2, StrokeThickness = grosor, Opacity = opacidad, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, RenderTransform = new RotateTransform(angulo, L / 2, L / 2) };
+                l.SetBinding(System.Windows.Shapes.Shape.StrokeProperty, new System.Windows.Data.Binding("Foreground") { Source = this });
+                c.Children.Add(l);
+                return l;
+            };
+            for (int i = 0; i < 60; i++) if (i % 5 == 0) raya(4, i % 15 == 0 ? 17 : 12, 3, i % 15 == 0 ? 0.95 : 0.6, i * 6); else raya(4, 7, 1.4, 0.3, i * 6);
+            var hora = (RotateTransform)raya(L / 2 + 8, 46, 6, 1, 0).RenderTransform;
+            var minuto = (RotateTransform)raya(L / 2 + 8, 22, 4, 1, 0).RenderTransform;
+            var aguja = raya(L / 2 + 18, 16, 1.8, 1, 0);
+            var rojo = new SolidColorBrush(Rgb("FF5A36"));
+            aguja.Stroke = rojo;
+            var segundo = (RotateTransform)aguja.RenderTransform;
+            var centro = new System.Windows.Shapes.Ellipse { Width = 9, Height = 9, Fill = rojo };
+            Canvas.SetLeft(centro, L / 2 - 4.5); Canvas.SetTop(centro, L / 2 - 4.5);
+            c.Children.Add(centro);
+            reloj.Interval = TimeSpan.FromSeconds(1);
+            tic = delegate
+            {
+                var t = DateTime.Now;
+                hora.Angle = t.Hour % 12 * 30 + t.Minute * 0.5; minuto.Angle = t.Minute * 6 + t.Second * 0.1; segundo.Angle = t.Second * 6;
+            };
+            return c;
+        }
+
         UIElement CrearReloj()
         {
+            if (Conf.Estilo == "analogo") return CrearAnalogo();
             var p = new StackPanel();
             var h = Texto(64, 1); h.FontWeight = FontWeights.Light;
             Typography.SetNumeralAlignment(h, FontNumeralAlignment.Tabular);
@@ -530,7 +582,8 @@ namespace HKTDesk
             var g = new Grid { Width = 300 };
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.ColumnDefinitions.Add(new ColumnDefinition());
-            var arte = new Pelota { Margin = new Thickness(-8, -6, 8, -8) };
+            Arte arte = Conf.Estilo == "vinilo" ? (Arte)new Vinilo() : new Pelota();
+            arte.Margin = new Thickness(-8, -6, 8, -8);
             var titulo = Texto(16, 1); titulo.FontWeight = FontWeights.SemiBold; titulo.TextTrimming = TextTrimming.CharacterEllipsis;
             var artista = Texto(13, 0.75); artista.TextTrimming = TextTrimming.CharacterEllipsis; artista.Margin = new Thickness(0, 1, 0, 8);
             var botones = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(-9, 0, 0, 0) };

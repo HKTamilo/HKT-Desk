@@ -1,16 +1,17 @@
 // HKTDeskBarra.dll: se carga dentro de explorer.exe mediante la API de diagnostico XAML
 // de Windows y cambia el fondo de la barra de tareas. No parchea codigo ni usa kernel.
 //
-// La app le habla con WM_COPYDATA a una ventana oculta de clase "HKTDeskBarraWnd2".
+// La app le habla con WM_COPYDATA a una ventana oculta de clase "HKTDeskBarraWnd3".
 // Formato: modo|AARRGGBB|linea|radio|margen|iconos
 //   modo: normal, transparente, color, vidrio (brillo y borde; el desenfoque lo pone la app detras)
-//   iconos: 1 si se elevan al pasar el mouse
+//   iconos: 1 si se eleva el que esta bajo el mouse, 2 si los vecinos lo acompanan en ola
 #include <windows.h>
 #include <ocidl.h>
 #include <oleauto.h>
 #include <xamlOM.h>
 #undef GetCurrentTime  // choca con un metodo de las animaciones XAML
 #include <windows.ui.xaml.h>
+#include <windows.ui.input.h>
 #include <windows.ui.xaml.input.h>
 #include <windows.ui.xaml.media.animation.h>
 #include <windows.ui.xaml.media.media3d.h>
@@ -21,6 +22,7 @@
 #include <roapi.h>
 #include <winstring.h>
 #include <stdio.h>
+#include <math.h>
 #include <atomic>
 #include <map>
 #include <set>
@@ -37,7 +39,7 @@ using Microsoft::WRL::ComPtr;
 static const CLSID CLSID_HKTDesk =
     {0x6f0b7c52, 0x3c1b, 0x4b0e, {0x9a, 0x57, 0x2d, 0x1e, 0x5a, 0x6c, 0x9e, 0x41}};
 #ifndef CLASE
-#define CLASE L"HKTDeskBarraWnd2"
+#define CLASE L"HKTDeskBarraWnd3"
 #endif
 static const wchar_t* kClase = CLASE;
 static HMODULE g_mod;
@@ -56,7 +58,7 @@ struct Config {
     bool linea = true;
     int radio = 0;
     int margen = 0;
-    bool iconos = false;
+    int iconos = 0;
 };
 
 class Tap : public IObjectWithSite, public IVisualTreeServiceCallback2 {
@@ -216,7 +218,9 @@ class Tap : public IObjectWithSite, public IVisualTreeServiceCallback2 {
     struct Icono {
         InstanceHandle boton = 0;
         ComPtr<IUIElement> zona, dibujo;             // el boton recibe el mouse; se mueve solo el dibujo
-        EventRegistrationToken entra = {}, sale = {}, cancela = {};
+        EventRegistrationToken entra = {}, sale = {}, cancela = {}, mueve = {};
+        ComPtr<ABI::Windows::UI::Xaml::Media::Media3D::ICompositeTransform3D> ola;
+        double nivel = 0, meta = 0;                  // 0 en reposo, 1 justo bajo el mouse
         ComPtr<IStoryboard> sube, baja;              // se crean la primera vez que hacen falta
         bool preparado = false;
     };
@@ -292,10 +296,102 @@ class Tap : public IObjectWithSite, public IVisualTreeServiceCallback2 {
         if (arriba) {
             BOOL anima = TRUE; // la opcion de Windows que apaga los efectos de animacion
             SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &anima, 0);
-            if (!cfg.iconos || !anima || !Preparar(i)) return;
+            if (cfg.iconos != 1 || !anima || !Preparar(i)) return;
             HRESULT hr = i.sube->Begin();
             Log(L"sube hr=%08X\n", hr);
+        } else if (cfg.iconos == 2) {
+            for (auto& o : iconos) o.second.meta = 0;
+            Arrancar();
         } else if (i.baja) i.baja->Begin();
+    }
+
+    // ---------- ola: cada icono crece segun que tan cerca esta el mouse ----------
+    EventRegistrationToken cuadro = {};
+    bool andando = false;
+    LARGE_INTEGER antes = {};
+
+    static ComPtr<ABI::Windows::UI::Xaml::Media::ICompositionTargetStatics> Cuadros() {
+        ComPtr<ABI::Windows::UI::Xaml::Media::ICompositionTargetStatics> c;
+        HSTRING_HEADER h;
+        HSTRING clase;
+        const wchar_t* n = RuntimeClass_Windows_UI_Xaml_Media_CompositionTarget;
+        if (SUCCEEDED(WindowsCreateStringReference(n, (UINT32)wcslen(n), &h, &clase)))
+            RoGetActivationFactory(clase, IID_PPV_ARGS(&c));
+        return c;
+    }
+
+    bool PrepararOla(Icono& i) {
+        if (i.ola) return true;
+        if (i.preparado) return false;
+        i.preparado = true;
+        ComPtr<ABI::Windows::UI::Xaml::IUIElement3> e;
+        ComPtr<ABI::Windows::UI::Xaml::Media::Media3D::ITransform3D> previa, nueva;
+        ABI::Windows::Foundation::Size m = {};
+        if (FAILED(i.dibujo.As(&e)) || FAILED(e->get_Transform3D(&previa)) || previa) return false;
+        i.dibujo->get_RenderSize(&m);
+        std::wstring x = L"<CompositeTransform3D " XAML_NS L" CenterX='" + std::to_wstring(m.Width / 2) +
+            L"' CenterY='" + std::to_wstring(m.Height * 0.9f) + L"'/>";
+        auto t = DesdeXaml(x.c_str());
+        if (!t || FAILED(t.As(&nueva)) || FAILED(e->put_Transform3D(nueva.Get()))) return false;
+        return SUCCEEDED(nueva.As(&i.ola));
+    }
+
+    void Ola(ABI::Windows::UI::Xaml::Input::IPointerRoutedEventArgs* a) {
+        if (cfg.iconos != 2) return;
+        BOOL anima = TRUE;
+        SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &anima, 0);
+        if (!anima) return;
+        for (auto& o : iconos) {
+            Icono& i = o.second;
+            i.meta = 0;
+            ComPtr<ABI::Windows::UI::Input::IPointerPoint> p;
+            ABI::Windows::Foundation::Point donde = {};
+            ABI::Windows::Foundation::Size m = {};
+            // Falla con los iconos de la barra de otro monitor: esos se quedan quietos.
+            if (FAILED(a->GetCurrentPoint(i.zona.Get(), &p)) || !p || FAILED(p->get_Position(&donde))) continue;
+            i.zona->get_RenderSize(&m);
+            const double alcance = 105;
+            double d = fabs(donde.X - m.Width / 2);
+            if (d >= alcance || donde.Y < -60 || donde.Y > 110) continue;
+            double c = cos(1.5707963 * d / alcance);
+            i.meta = c * c;
+        }
+        Arrancar();
+    }
+
+    void Arrancar() {
+        using namespace Microsoft::WRL;
+        if (andando) return;
+        auto c = Cuadros();
+        auto f = Callback<Implements<RuntimeClassFlags<ClassicCom>, ABI::Windows::Foundation::IEventHandler<IInspectable*>, FtmBase>>(
+            [this](IInspectable*, IInspectable*) -> HRESULT {
+                try { Cuadro(); } catch (...) {}
+                return S_OK;
+            });
+        QueryPerformanceCounter(&antes);
+        if (c && f && SUCCEEDED(c->add_Rendering(f.Get(), &cuadro))) andando = true;
+    }
+
+    void Cuadro() {
+        LARGE_INTEGER ahora, hz;
+        QueryPerformanceCounter(&ahora);
+        QueryPerformanceFrequency(&hz);
+        double dt = min(0.05, (double)(ahora.QuadPart - antes.QuadPart) / hz.QuadPart);
+        antes = ahora;
+        bool sigue = false;
+        for (auto& o : iconos) {
+            Icono& i = o.second;
+            if (i.nivel == i.meta || (i.meta > 0 && !PrepararOla(i)) || !i.ola) { if (!i.ola) i.nivel = i.meta = 0; continue; }
+            i.nivel += (i.meta - i.nivel) * (1 - exp(-dt * (i.meta > i.nivel ? 20 : 12)));
+            if (fabs(i.meta - i.nivel) < 0.004) i.nivel = i.meta; else sigue = true;
+            i.ola->put_ScaleX(1 + 0.36 * i.nivel);
+            i.ola->put_ScaleY(1 + 0.36 * i.nivel);
+            i.ola->put_TranslateY(-5 * i.nivel);
+        }
+        if (!sigue) {
+            if (auto c = Cuadros()) c->remove_Rendering(cuadro);
+            andando = false;
+        }
     }
 
     // Deja el icono como estaba. Con olvidar, tambien suelta los eventos del mouse.
@@ -306,6 +402,12 @@ class Tap : public IObjectWithSite, public IVisualTreeServiceCallback2 {
             ComPtr<ABI::Windows::UI::Xaml::IUIElement3> e;
             if (SUCCEEDED(i.dibujo.As(&e))) e->put_Transform3D(nullptr);
         }
+        if (i.ola) {
+            ComPtr<ABI::Windows::UI::Xaml::IUIElement3> e;
+            if (SUCCEEDED(i.dibujo.As(&e))) e->put_Transform3D(nullptr);
+            i.ola.Reset();
+        }
+        i.nivel = i.meta = 0;
         i.sube.Reset();
         i.baja.Reset();
         i.preparado = false;
@@ -313,6 +415,7 @@ class Tap : public IObjectWithSite, public IVisualTreeServiceCallback2 {
         i.zona->remove_PointerEntered(i.entra);
         i.zona->remove_PointerExited(i.sale);
         i.zona->remove_PointerCanceled(i.cancela);
+        i.zona->remove_PointerMoved(i.mueve);
     }
 
     void Enganchar(InstanceHandle dibujo) {
@@ -337,6 +440,12 @@ class Tap : public IObjectWithSite, public IVisualTreeServiceCallback2 {
         if (!sube || !baja || FAILED(i.zona->add_PointerEntered(sube.Get(), &i.entra))) return;
         i.zona->add_PointerExited(baja.Get(), &i.sale);
         i.zona->add_PointerCanceled(baja.Get(), &i.cancela);
+        auto ola = Callback<Implements<RuntimeClassFlags<ClassicCom>, IPointerEventHandler, FtmBase>>(
+            [this](IInspectable*, IPointerRoutedEventArgs* a) -> HRESULT {
+                try { Ola(a); } catch (...) {}
+                return S_OK;
+            });
+        if (ola) i.zona->add_PointerMoved(ola.Get(), &i.mueve);
         iconos[dibujo] = i;
         Log(L"icono enganchado, van %u\n", (unsigned)iconos.size());
     }
@@ -445,7 +554,7 @@ class Tap : public IObjectWithSite, public IVisualTreeServiceCallback2 {
         c->linea = p[2] == L"1";
         c->radio = min(24, max(0, _wtoi(p[3].c_str())));
         c->margen = min(600, max(0, _wtoi(p[4].c_str())));
-        c->iconos = p[5] == L"1";
+        c->iconos = min(2, max(0, _wtoi(p[5].c_str())));
         return true;
     }
 
@@ -458,8 +567,9 @@ class Tap : public IObjectWithSite, public IVisualTreeServiceCallback2 {
             while (!t.empty() && t.back() == 0) t.pop_back();
             Config c;
             if (!Leer(t, &c)) return E_INVALIDARG;
+            bool cambia = yo->cfg.iconos != c.iconos;
             yo->cfg = c;
-            if (!c.iconos) for (auto& i : yo->iconos) yo->Quitar(i.second, false);
+            if (cambia) for (auto& i : yo->iconos) yo->Quitar(i.second, false);
             return yo->AplicarTodo();
         }
         if (m == WM_APP && yo) {
