@@ -1,15 +1,11 @@
-## Arreglado en la 1.11.1
-
-- HKT Desk podía cerrarse solo al usar carpetas con el panel propio o los iconos grandes, y con él se iban los widgets, la isla y el menú Inicio. Si tienes la 1.11.0 o la 1.10.0, actualiza.
-
 ## Novedades
 
-- **Panel propio en el Explorador:** Escritorio, Documentos, Descargas y Este equipo a un clic, más las carpetas que agregues. Marca en cuál estás.
-- **Widgets dentro de la carpeta:** hora, velocidad de internet y uso de procesador, memoria y disco. Eliges cuáles ver.
-- **Atajos:** carpeta nueva, terminal en esa misma carpeta, copiar la ruta y administrador de tareas.
-- **Sin Inicio:** con el panel puesto, las carpetas abren en Descargas y desaparecen recientes, favoritos y compartidos.
+- **Modo informático:** un botón nuevo en el panel del Explorador muestra los datos de tu equipo, lo que más memoria usa y accesos a las herramientas de Windows. También prueba tu conexión y vacía el DNS.
+- **Archivos grandes:** busca lo que más pesa en una carpeta, en tu usuario o en todo el disco. Solo los muestra, no borra nada.
+- **Abrir en VS Code:** un atajo para abrir la carpeta en la que estás. Aparece si lo tienes instalado.
+- **Espacio en los discos:** cuánto queda libre en cada uno, también en los USB. Al pulsarlo, lo abre.
 
-Se activa en **Explorador**, en *Panel con carpetas y widgets*. En ventanas angostas el panel se esconde para dejar lugar a tus archivos.
+Se usa con el *Panel con carpetas y widgets*, en **Explorador**.
 
 ## Instalar
 

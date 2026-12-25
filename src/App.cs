@@ -18,7 +18,7 @@ using Microsoft.Win32;
 using WF = System.Windows.Forms;
 
 [assembly: AssemblyTitle("HKT Desk")]
-[assembly: AssemblyVersion("1.11.1.0")]
+[assembly: AssemblyVersion("1.12.0.0")]
 
 namespace HKTDesk
 {
@@ -472,10 +472,11 @@ namespace HKTDesk
             }));
             if (a.ExploradorLateral)
             {
-                Fila(p, "Atajos", "Carpeta nueva, terminal, copiar la ruta y administrador de tareas.", Interruptor(a.LateralAtajos, v => { a.LateralAtajos = v; cambio(); }));
+                Fila(p, "Atajos", "Carpeta nueva, terminal, VS Code, copiar la ruta y administrador de tareas.", Interruptor(a.LateralAtajos, v => { a.LateralAtajos = v; cambio(); }));
                 Fila(p, "Hora", null, Interruptor(a.LateralHora, v => { a.LateralHora = v; cambio(); }));
                 Fila(p, "Velocidad de internet", null, Interruptor(a.LateralRed, v => { a.LateralRed = v; cambio(); }));
-                Fila(p, "Uso del equipo", "Procesador, memoria y disco.", Interruptor(a.LateralEquipo, v => { a.LateralEquipo = v; cambio(); }));
+                Fila(p, "Uso del equipo", "Procesador y memoria.", Interruptor(a.LateralEquipo, v => { a.LateralEquipo = v; cambio(); }));
+                Fila(p, "Espacio en los discos", "También los USB. Al pulsar uno, lo abre.", Interruptor(a.LateralDiscos, v => { a.LateralDiscos = v; cambio(); }));
                 Fila(p, "Más carpetas", "Se suman a Escritorio, Documentos y Descargas.", Boton("Agregar carpeta…", () =>
                 {
                     using (var d = new WF.FolderBrowserDialog { Description = "Elige una carpeta para tu panel" })

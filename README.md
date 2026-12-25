@@ -122,7 +122,7 @@ Todo está ordenado por secciones y tiene buscador. La ventana sigue tu tema cla
 - **Perfiles:** guarda hasta nueve combinaciones y cambia con <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>1</kbd> a <kbd>9</kbd>.
 - **Ventanas:** color de título, texto y borde, y forma de las esquinas.
 - **Iconos:** cambia los de accesos directos, carpetas y sistema con archivos ICO, PNG o JPG.
-- **Explorador:** panel propio con tus carpetas, atajos y widgets, aspecto del menú Inicio con vidrio e iconos grandes, modo simple que deja solo tus archivos, fondo suave, de vidrio o de color, borde, carpetas de colores y las opciones que Windows esconde.
+- **Explorador:** panel propio con tus carpetas, atajos, widgets y un modo informático, aspecto del menú Inicio con vidrio e iconos grandes, modo simple que deja solo tus archivos, fondo suave, de vidrio o de color, borde, carpetas de colores y las opciones que Windows esconde.
 - **Tema:** claro, oscuro o según la hora.
 - **Vuelta atrás:** **General → Restaurar Windows** deshace los cambios hechos con HKT Desk.
 

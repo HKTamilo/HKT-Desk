@@ -20,7 +20,7 @@ using System.Windows.Threading;
 namespace HKTDesk
 {
     /// Panel propio a la izquierda de cada carpeta: accesos, atajos y widgets. Es una ventana nuestra pegada encima del hueco que deja la lista.
-    class Lateral : Window
+    partial class Lateral : Window
     {
         [StructLayout(LayoutKind.Sequential)] struct Rect4 { public int L, T, R, B; }
         [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);
@@ -51,8 +51,10 @@ namespace HKTDesk
         bool claro;
         readonly Dictionary<string, Border> filas = new Dictionary<string, Border>(StringComparer.OrdinalIgnoreCase);
         TextBlock hora, fecha, baja, sube;
-        readonly TextBlock[] usos = new TextBlock[3];
-        readonly Border[] barras = new Border[3];
+        readonly TextBlock[] usos = new TextBlock[2];
+        readonly Border[] barras = new Border[2];
+        StackPanel discos;
+        string discosPuestos = "";
 
         public static string Descargas()
         {
@@ -102,7 +104,12 @@ namespace HKTDesk
             b.MouseEnter += delegate { if (!(b.Tag is bool)) b.Background = Tinta(0x16); };
             b.MouseLeave += delegate { b.Opacity = 1; if (!(b.Tag is bool)) b.Background = Brushes.Transparent; };
             b.MouseLeftButtonDown += delegate { b.Opacity = 0.6; };
-            b.MouseLeftButtonUp += delegate { b.Opacity = 1; f(); };
+            b.MouseLeftButtonUp += delegate
+            {
+                b.Opacity = 1;
+                try { f(); }
+                catch (Exception) { System.Media.SystemSounds.Beep.Play(); } // permiso rechazado o programa que falta: no vale una caída
+            };
             return b;
         }
 
@@ -136,6 +143,12 @@ namespace HKTDesk
             Fila(arriba, "\uE8A5", "Documentos", Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
             Fila(arriba, "\uE896", "Descargas", Descargas());
             Fila(arriba, "\uE977", "Este equipo", EsteEquipo);
+            var di = new DockPanel { Margin = new Thickness(9, 7, 8, 7) };
+            var gi = Glifo("\uE90F", 15); gi.Width = 20; gi.Margin = new Thickness(0, 0, 10, 0);
+            di.Children.Add(gi); di.Children.Add(Texto("Modo informático", 13, 0xF2));
+            filaInformatico = Tocable(di, "Modo informático", () => Informatico(!informatico));
+            filaInformatico.Margin = new Thickness(0, 0, 0, 1);
+            arriba.Children.Add(filaInformatico);
             foreach (var r in a.LateralCarpetas) Fila(arriba, "\uE8B7", System.IO.Path.GetFileName(r.TrimEnd('\\')) == "" ? r : System.IO.Path.GetFileName(r.TrimEnd('\\')), r);
 
             var abajo = new StackPanel();
@@ -144,6 +157,7 @@ namespace HKTDesk
                 var g = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new Thickness(0, 8, 0, 0) };
                 Atajo(g, "\uE8F4", "Carpeta nueva", NuevaCarpeta);
                 Atajo(g, "\uE756", "Abrir la terminal aquí", Terminal);
+                if (Code() != null) Atajo(g, "\uE943", "Abrir en VS Code", AbrirCode);
                 Atajo(g, "\uE8C8", "Copiar la ruta de esta carpeta", Copiar);
                 Atajo(g, "\uE9D9", "Administrador de tareas", () => Lanzar("taskmgr.exe", null));
                 abajo.Children.Add(g);
@@ -167,8 +181,8 @@ namespace HKTDesk
             if (a.LateralEquipo)
             {
                 var s = new StackPanel();
-                string[] n = { "Procesador", "Memoria", "Disco " + System.IO.Path.GetPathRoot(Environment.SystemDirectory).Substring(0, 2) };
-                for (int i = 0; i < 3; i++)
+                string[] n = { "Procesador", "Memoria" };
+                for (int i = 0; i < 2; i++)
                 {
                     var d = new DockPanel { Margin = new Thickness(0, i == 0 ? 0 : 7, 0, 4) };
                     usos[i] = Texto("", 12, 0xF2); DockPanel.SetDock(usos[i], Dock.Right);
@@ -183,12 +197,23 @@ namespace HKTDesk
                 abajo.Children.Add(Tarjeta(s));
             }
 
+            if (a.LateralDiscos) { discos = new StackPanel(); discosPuestos = ""; abajo.Children.Add(Tarjeta(discos)); }
+
             // Si la ventana es baja, se van escondiendo los widgets de más abajo; las carpetas quedan siempre.
             var todo = new Grid { Margin = new Thickness(10, 8, 8, 12) };
             todo.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); todo.RowDefinitions.Add(new RowDefinition());
             todo.Children.Add(arriba);
             var caja = new Entran(abajo); Grid.SetRow(caja, 1); todo.Children.Add(caja);
-            Content = new Border { Background = new SolidColorBrush(fondo), CornerRadius = new CornerRadius(0, 0, 0, 7), Child = todo };
+            // El modo informático tapa la lista de archivos: va opaco para que no se transparente lo de abajo.
+            var solido = claro ? Color.FromRgb(0xF9, 0xF9, 0xF9) : Widget.Rgb(Explorador.ConCristal ? Explorador.Legible(a.ExploradorTinte) : a.ExploradorFondo == 3 ? Explorador.Legible(a.ExploradorColor) : "191919");
+            pagina = new Border { Background = new SolidColorBrush(solido), CornerRadius = new CornerRadius(10, 0, 7, 0), Visibility = Visibility.Collapsed };
+            var partes = new Grid();
+            partes.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Medida) });
+            partes.ColumnDefinitions.Add(new ColumnDefinition());
+            var lado = new Border { Background = new SolidColorBrush(fondo), CornerRadius = new CornerRadius(0, 0, 0, 7), Child = todo };
+            Grid.SetColumn(pagina, 1);
+            partes.Children.Add(lado); partes.Children.Add(pagina);
+            Content = partes;
             Escribir();
         }
 
@@ -248,6 +273,7 @@ namespace HKTDesk
         void Abrir(string ruta)
         {
             if (!ruta.StartsWith("::") && !Directory.Exists(ruta)) { System.Media.SystemSounds.Beep.Play(); return; }
+            Informatico(false);
             Explorador.EnPestana(carpeta, w => w.Navigate2(ruta.StartsWith("::") ? "shell:" + ruta : ruta));
         }
 
@@ -263,6 +289,23 @@ namespace HKTDesk
             string d = Directory.Exists(actual) ? actual : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             try { Lanzar("wt.exe", d); }
             catch (System.ComponentModel.Win32Exception) { Lanzar("powershell.exe", d); } // sin Terminal de Windows
+        }
+
+        static string Code()
+        {
+            foreach (var d in new[] { Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) + @"\Programs", Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles) })
+            {
+                string r = d + @"\Microsoft VS Code\Code.exe";
+                if (File.Exists(r)) return r;
+            }
+            return null;
+        }
+
+        void AbrirCode()
+        {
+            if (!Directory.Exists(actual)) return;
+            string d = actual.EndsWith("\\") ? actual + "." : actual; // C:\ dejaría abierta la comilla
+            Process.Start(new ProcessStartInfo(Code(), "\"" + d + "\"") { UseShellExecute = false });
         }
 
         void Copiar()
@@ -309,12 +352,13 @@ namespace HKTDesk
             bool ver = IsWindowVisible(h) && !IsIconic(h) && oculta == 0 && ancho > 0 && lista != IntPtr.Zero;
             GetWindowRect(lista, out l);
             ver &= l.B - l.T > 80;
-            string estado = !ver ? "no" : l.L + "," + l.T + "," + l.B + "," + ancho;
+            int total = ancho + (c.informatico ? l.R - l.L : 0);
+            string estado = !ver ? "no" : l.L + "," + l.T + "," + l.B + "," + total;
             IntPtr antes = GetWindow(h, 3);
             if (estado != c.puesto || (ver && antes != c.mia))
             {
                 if (!ver) SetWindowPos(c.mia, IntPtr.Zero, 0, 0, 0, 0, 0x97);
-                else SetWindowPos(c.mia, antes == c.mia ? IntPtr.Zero : antes, l.L - ancho, l.T, ancho, l.B - l.T, 0x250u | (antes == c.mia ? 4u : 0u));
+                else SetWindowPos(c.mia, antes == c.mia ? IntPtr.Zero : antes, l.L - ancho, l.T, total, l.B - l.T, 0x250u | (antes == c.mia ? 4u : 0u));
                 c.puesto = estado;
             }
             if (reloj != null) return;
@@ -334,10 +378,11 @@ namespace HKTDesk
         {
             Lateral c;
             if (!abiertos.TryGetValue(h, out c)) return;
+            if (c.actual != ruta && c.actual != "") { c.actual = ruta; c.Informatico(false); } // navegaste por la dirección o el buscador
             c.actual = ruta;
             foreach (var f in c.filas)
             {
-                bool es = string.Equals(f.Key, ruta, StringComparison.OrdinalIgnoreCase);
+                bool es = !c.informatico && string.Equals(f.Key, ruta, StringComparison.OrdinalIgnoreCase);
                 f.Value.Tag = es ? (object)true : null;
                 f.Value.Background = es ? c.Tinta(0x26) : Brushes.Transparent;
             }
@@ -348,6 +393,8 @@ namespace HKTDesk
             Lateral c;
             if (!abiertos.TryGetValue(h, out c)) return;
             abiertos.Remove(h);
+            if (c.busqueda != null) c.busqueda.Parar();
+            Medidor.VerProcesos = abiertos.Values.Any(x => x.informatico);
             c.Close();
             if (abiertos.Count == 0 && reloj != null) { reloj.Stop(); reloj = null; }
         }
@@ -362,13 +409,44 @@ namespace HKTDesk
                 fecha.Text = char.ToUpper(f[0]) + f.Substring(1);
             }
             if (baja != null) { baja.Text = Velocidad(Medidor.Baja); sube.Text = Velocidad(Medidor.Sube); }
+            EscribirInformatico();
+            EscribirDiscos();
             if (usos[0] == null) return;
-            double[] v = { Medidor.Cpu, Medidor.Ram, Medidor.Disco };
-            for (int i = 0; i < 3; i++)
+            double[] v = { Medidor.Cpu, Medidor.Ram };
+            for (int i = 0; i < 2; i++)
             {
-                usos[i].Text = i == 2 ? Medidor.Libre + " libres" : Math.Round(v[i]) + " %";
+                usos[i].Text = Math.Round(v[i]) + " %";
                 barras[i].Width = Math.Max(4, (Medida - 42) * Math.Min(100, v[i]) / 100);
-                barras[i].Background = new SolidColorBrush(Widget.Rgb(v[i] >= 90 ? "FF6B5E" : v[i] >= 75 ? "FFB340" : "4C9DFF"));
+                barras[i].Background = Nivel(v[i]);
+            }
+        }
+
+        static Brush Nivel(double v) { return new SolidColorBrush(Widget.Rgb(v >= 90 ? "FF6B5E" : v >= 75 ? "FFB340" : "4C9DFF")); }
+
+        void EscribirDiscos()
+        {
+            if (discos == null) return;
+            var d = Medidor.Discos;
+            string clave = string.Join("|", d.Select(x => x.Nombre + x.Libre + x.Total));
+            if (clave == discosPuestos) return;
+            discosPuestos = clave;
+            discos.Children.Clear();
+            foreach (var x in d)
+            {
+                string raiz = x.Raiz;
+                var s = new StackPanel { Margin = new Thickness(4, 3, 4, 5) };
+                var f = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
+                var libre = Texto(Math.Round(x.Libre / 1073741824.0) + " GB libres", 12, 0xF2); DockPanel.SetDock(libre, Dock.Right);
+                f.Children.Add(libre); f.Children.Add(Texto(x.Nombre, 12, 0xB4));
+                double uso = 100.0 * (x.Total - x.Libre) / x.Total;
+                var riel = new Grid { Height = 4 };
+                riel.Children.Add(new Border { CornerRadius = new CornerRadius(2), Background = Tinta(0x22) });
+                riel.Children.Add(new Border { CornerRadius = new CornerRadius(2), Background = Nivel(uso), HorizontalAlignment = HorizontalAlignment.Left, Width = Math.Max(4, (Medida - 50) * uso / 100) });
+                s.Children.Add(f); s.Children.Add(riel);
+                var b = Tocable(s, x.Nombre, () => Abrir(raiz));
+                b.Margin = new Thickness(-4, 0, -4, 0);
+                b.ToolTip = Math.Round((x.Total - x.Libre) / 1073741824.0) + " de " + Math.Round(x.Total / 1073741824.0) + " GB en uso";
+                discos.Children.Add(b);
             }
         }
 
@@ -385,8 +463,31 @@ namespace HKTDesk
         [DllImport("kernel32")] static extern bool GetSystemTimes(out long libre, out long nucleo, out long usuario);
         [DllImport("kernel32")] static extern bool GlobalMemoryStatusEx(ref Memoria m);
 
-        public static double Cpu, Ram, Disco, Baja, Sube;
-        public static string Libre = "";
+        public class Disco { public string Raiz, Nombre; public long Libre, Total; }
+        public static double Cpu, Ram, Baja, Sube;
+        public static string Ip = "";
+        public static volatile bool VerProcesos;
+        public static Disco[] Discos = new Disco[0];
+        public static KeyValuePair<string, long>[] Procesos = new KeyValuePair<string, long>[0];
+        static int vuelta;
+
+        public static ulong MemoriaTotal() { var m = new Memoria { Tam = 64 }; GlobalMemoryStatusEx(ref m); return m.Total; }
+        public static string[] Fijos() { return DriveInfo.GetDrives().Where(x => x.DriveType == DriveType.Fixed && x.IsReady).Select(x => x.Name).ToArray(); }
+
+        static void LeerProcesos()
+        {
+            var suma = new Dictionary<string, long>();
+            foreach (var p in Process.GetProcesses())
+                using (p)
+                {
+                    if (p.Id == 0 || p.ProcessName == "Memory Compression") continue;
+                    long ya;
+                    suma.TryGetValue(p.ProcessName, out ya);
+                    suma[p.ProcessName] = ya + p.WorkingSet64;
+                }
+            Procesos = suma.OrderByDescending(x => x.Value).Take(6).ToArray();
+        }
+
         static long l0, t0, r0 = -1, e0;
         static DateTime cuando, redesDe;
         static NetworkInterface[] redes = new NetworkInterface[0];
@@ -399,7 +500,7 @@ namespace HKTDesk
             {
                 try { Leer(); }
                 catch (NetworkInformationException) { redesDe = DateTime.MinValue; r0 = -1; } // cambió la conexión
-                catch (IOException) { }
+                catch (Exception) { } // un medidor en blanco es mejor que una caída
                 finally { Interlocked.Exchange(ref ocupado, 0); }
                 hilo.BeginInvoke(listo);
             });
@@ -420,10 +521,16 @@ namespace HKTDesk
             {
                 redesDe = ya;
                 redes = NetworkInterface.GetAllNetworkInterfaces().Where(x => x.OperationalStatus == OperationalStatus.Up && x.NetworkInterfaceType != NetworkInterfaceType.Loopback && x.GetIPProperties().GatewayAddresses.Any(y => !y.Address.Equals(IPAddress.Any))).ToArray();
-                var d = new DriveInfo(System.IO.Path.GetPathRoot(Environment.SystemDirectory));
-                Disco = 100.0 * (d.TotalSize - d.TotalFreeSpace) / d.TotalSize;
-                Libre = Math.Round(d.TotalFreeSpace / 1073741824.0) + " GB";
+                Ip = redes.SelectMany(x => x.GetIPProperties().UnicastAddresses).Where(x => x.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork).Select(x => x.Address.ToString()).FirstOrDefault() ?? "";
+                var ds = new List<Disco>();
+                foreach (var d in DriveInfo.GetDrives())
+                    try { if ((d.DriveType == DriveType.Fixed || d.DriveType == DriveType.Removable) && d.IsReady && d.TotalSize > 0) ds.Add(new Disco { Raiz = d.Name, Nombre = (d.DriveType == DriveType.Fixed ? "Disco " : "USB ") + d.Name.Substring(0, 2), Libre = d.TotalFreeSpace, Total = d.TotalSize }); }
+                    catch (IOException) { } // se desconectó recién
+                    catch (UnauthorizedAccessException) { }
+                Discos = ds.ToArray();
             }
+            if (!VerProcesos) vuelta = 0;
+            else if (vuelta++ % 3 == 0) LeerProcesos();
             long r = 0, e = 0;
             foreach (var x in redes) { var q = x.GetIPStatistics(); r += q.BytesReceived; e += q.BytesSent; }
             double s = (ya - cuando).TotalSeconds;
