@@ -5,7 +5,7 @@
 # HKT Desk
 
 **Tu Windows 11, con el acabado de un Mac.**<br>
-Dock, widgets, isla, efectos y colores desde una sola app. Gratis y con el código a la vista.
+Dock, widgets, isla, Explorador y colores desde una sola app. Gratis y con el código a la vista.
 
 [![Versión](https://img.shields.io/github/v/release/HKTamilo/HKT-Desk?label=versi%C3%B3n&color=0A84FF)](https://github.com/HKTamilo/HKT-Desk/releases/latest)
 [![Descargas](https://img.shields.io/github/downloads/HKTamilo/HKT-Desk/total?label=descargas&color=7A4FD8)](https://github.com/HKTamilo/HKT-Desk/releases)
@@ -13,9 +13,9 @@ Dock, widgets, isla, efectos y colores desde una sola app. Gratis y con el códi
 
 ### [⬇ Descargar para Windows 11](https://github.com/HKTamilo/HKT-Desk/releases/latest/download/HKTDesk.zip)
 
-[Funciones](#un-clic-otro-escritorio) · [Instalar](#instalar) · [Preguntas](#preguntas) · [Compilar](#compilar)
+[Estilos](#un-clic-otro-escritorio) · [Explorador](#un-explorador-que-da-gusto-abrir) · [Widgets](#widgets-con-vida) · [Instalar](#instalar) · [Preguntas](#preguntas) · [Compilar](#compilar)
 
-<img src="docs/portada.png" alt="HKT Desk en la página Estilos, junto a los widgets de reloj, música y calendario" width="100%">
+<img src="docs/portada.jpg" alt="Un escritorio con HKT Desk: la isla arriba, la página Estilos, widgets de vidrio a la derecha y el dock abajo" width="100%">
 
 </div>
 
@@ -32,6 +32,44 @@ Elige un estilo y cambian a la vez la barra, las ventanas, el color de énfasis 
 
 Encima puedes sumar **Liquid Glass**, con desenfoque y brillo en los bordes, o **Colores de tu fondo**, que saca la paleta de tu fondo de pantalla, también con Wallpaper Engine.
 
+## Un Explorador que da gusto abrir
+
+<img src="docs/explorador.jpg" alt="Explorador de archivos con vidrio, panel lateral propio y carpetas de colores" width="100%">
+
+Es el Explorador de Windows de siempre, con otro acabado.
+
+- **Panel propio:** tus carpetas, atajos, la hora, tu internet y el espacio de cada disco.
+- **Vidrio, suave o de color,** con la intensidad que elijas.
+- **Iconos grandes y carpetas de colores,** con la forma de Windows o de Mac.
+- **Modo simple:** esconde los botones y deja solo tus archivos.
+- **Atajos a un clic:** carpeta nueva, terminal, VS Code, copiar la ruta y administrador de tareas.
+
+### Modo informático
+
+<img src="docs/informatico.jpg" alt="Modo informático con los datos del equipo, herramientas de Windows y los programas que más memoria usan" width="100%">
+
+Lo que buscas cuando algo anda mal, sin salir de la carpeta.
+
+- **Tu equipo** en una vista, con un botón para copiar los datos.
+- **Doce herramientas de Windows,** desde el visor de eventos hasta el editor del registro.
+- **Archivos grandes:** encuentra lo que más pesa en una carpeta o en todo el disco. Solo los muestra, no borra nada.
+- **Red:** prueba tu conexión y vacía el DNS.
+
+## Inicio limpio
+
+<img src="docs/inicio.jpg" alt="Panel de Inicio de vidrio con buscador y aplicaciones, sobre el dock" width="100%">
+
+Pulsa la tecla Windows y aparece un panel con tus aplicaciones. Elige su tamaño, color y cuántas se ven. El buscador también entiende esto:
+
+| Escribe | Y obtienes |
+| :-- | :-- |
+| `spot` | La aplicación, lista para abrir con <kbd>Enter</kbd> |
+| `12,5*4` | `= 50`, listo para copiar |
+| `bluetooth` | La página de Configuración de Windows |
+| `> tema oscuro` | El cambio al momento. También `> bloquear`, `> suspender` y más |
+
+Con <kbd>Ctrl</kbd> + <kbd>Esc</kbd> sigue abriéndose el Inicio de Windows.
+
 ## Efecto genio
 
 <div align="center">
@@ -42,19 +80,19 @@ Al minimizar, la ventana se estira y entra en su icono de la barra.
 
 ## Un dock que responde
 
-<img src="docs/dock.png" alt="Dock flotante con iconos que crecen en ola alrededor del mouse" width="100%">
+<img src="docs/dock.jpg" alt="Dock flotante con iconos que crecen en ola alrededor del mouse" width="100%">
 
 La barra de tareas puede ser transparente, de color o de vidrio, y flotar como un dock en todos tus monitores. Los iconos se elevan **en ola** al pasar el mouse.
 
 ## La isla de arriba
 
-<img src="docs/isla.png" alt="Isla negra en el borde de la pantalla, cerrada y abierta, con el uso de Claude, la música y el procesador" width="100%">
+<img src="docs/isla.jpg" alt="Isla negra en el borde de la pantalla, cerrada y abierta, con el uso de Claude, la música y el procesador" width="100%">
 
 Tu uso de Claude, la música, el procesador y la hora en el borde de la pantalla. Pasa el mouse y se abre con el detalle. En pantalla completa se esconde.
 
 ## Tus dispositivos, en la esquina
 
-<img src="docs/dispositivos.png" alt="Panel con un mouse, un teclado y unos audífonos, con la batería de cada uno" width="348" align="right">
+<img src="docs/dispositivos.jpg" alt="Panel en la esquina con un mouse, un teclado y unos audífonos, con la batería de cada uno" width="400" align="right">
 
 Deja el mouse un momento en la **esquina superior derecha** y aparece lo que tienes conectado: mouse, teclados, audífonos, micrófonos y controles.
 
@@ -68,11 +106,11 @@ Se activa en Ajustes, en Widgets. No aparece con un juego o video en pantalla co
 
 ## Widgets con vida
 
-<img src="docs/escritorio.png" alt="Widgets de reloj análogo, sistema, música, notas y calendario" width="100%">
+<img src="docs/escritorio.jpg" alt="Escritorio oscuro con widgets de música, sistema, calendario, reloj apilado y letra" width="100%">
 
 Arrástralos y se acomodan solos, siempre alineados. Tira de una esquina para cambiar su tamaño.
 
-<img src="docs/widgets.png" alt="Widgets de clima, temporizador, tareas, horas del mundo, año y velocidad de red" width="100%">
+<img src="docs/widgets.jpg" alt="Widgets de clima, temporizador, tareas, horas del mundo, año y velocidad de red" width="100%">
 
 | Para | Widgets |
 | :-- | :-- |
@@ -81,7 +119,7 @@ Arrástralos y se acomodan solos, siempre alineados. Tira de una esquina para ca
 | **Tu equipo** | Sistema, velocidad de red, uso de Claude |
 | **Lo tuyo** | Música con pelota, vinilo o tarjeta, letra de canciones, foto, GitHub |
 
-<img src="docs/letra.png" alt="Reloj apilado, letra de una canción y tarjeta de música con carátula grande" width="100%">
+<img src="docs/letra.jpg" alt="Reloj apilado, letra de una canción y tarjeta de música con carátula grande" width="100%">
 
 - **La letra de lo que suena**, línea por línea y a su ritmo, moderna o manuscrita.
 - **Música en tarjeta**, con carátula grande, progreso, aleatorio y repetir.
@@ -91,7 +129,7 @@ Arrástralos y se acomodan solos, siempre alineados. Tira de una esquina para ca
 En la galería ves cada uno **tal como queda, con tus colores**, antes de agregarlo.
 
 <div align="center">
-<img src="docs/galeria.png" alt="Galería de widgets con una vista previa de cada uno" width="760">
+<img src="docs/galeria.jpg" alt="Galería de widgets con una vista previa de cada uno" width="760">
 </div>
 
 <div align="center">
@@ -100,29 +138,15 @@ En la galería ves cada uno **tal como queda, con tus colores**, antes de agrega
 
 La carátula **late con los golpes de bajo** o gira como un **vinilo**. Funciona con lo que suene en Spotify, YouTube y otros programas que comparten su música con Windows.
 
-## Inicio limpio
-
-Pulsa la tecla Windows y aparece un panel con tus aplicaciones. El buscador también entiende esto:
-
-| Escribe | Y obtienes |
-| :-- | :-- |
-| `spot` | La aplicación, lista para abrir con <kbd>Enter</kbd> |
-| `12,5*4` | `= 50`, listo para copiar |
-| `bluetooth` | La página de Configuración de Windows |
-| `> tema oscuro` | El cambio al momento. También `> bloquear`, `> suspender` y más |
-
-Con <kbd>Ctrl</kbd> + <kbd>Esc</kbd> sigue abriéndose el Inicio de Windows.
-
 ## Ajustes fáciles de encontrar
 
-<img src="docs/ajustes.png" alt="Páginas Barra de tareas e Inicio, en tema oscuro y claro" width="100%">
+<img src="docs/ajustes.jpg" alt="Páginas Barra de tareas e Inicio, en tema oscuro y claro" width="100%">
 
 Todo está ordenado por secciones y tiene buscador. La ventana sigue tu tema claro u oscuro.
 
 - **Perfiles:** guarda hasta nueve combinaciones y cambia con <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>1</kbd> a <kbd>9</kbd>.
 - **Ventanas:** color de título, texto y borde, y forma de las esquinas.
 - **Iconos:** cambia los de accesos directos, carpetas y sistema con archivos ICO, PNG o JPG.
-- **Explorador:** panel propio con tus carpetas, atajos, widgets y un modo informático, aspecto del menú Inicio con vidrio e iconos grandes, modo simple que deja solo tus archivos, fondo suave, de vidrio o de color, borde, carpetas de colores y las opciones que Windows esconde.
 - **Tema:** claro, oscuro o según la hora.
 - **Vuelta atrás:** **General → Restaurar Windows** deshace los cambios hechos con HKT Desk.
 
@@ -206,4 +230,4 @@ La ola, el efecto genio y la isla toman ideas de [Muelle](https://github.com/cra
 
 Pronóstico: [Open-Meteo.com](https://open-meteo.com/), con licencia CC BY 4.0. Su servicio gratuito es para uso no comercial. Letras: [LRCLIB](https://lrclib.net/). Tipografía: [Rubik](https://github.com/googlefonts/rubik), con licencia SIL Open Font 1.1.
 
-<div align="center"><sub>Imágenes hechas con las piezas de la propia app y datos de muestra. HKT Desk no tiene relación con Apple, Microsoft ni Anthropic.</sub></div>
+<div align="center"><sub>Imágenes compuestas con las piezas de la app sobre un escritorio real, con datos de muestra. Los fondos de pantalla son de sus autores y no vienen con la app.<br>HKT Desk no tiene relación con Apple, Microsoft, Anthropic ni Marvel.</sub></div>
