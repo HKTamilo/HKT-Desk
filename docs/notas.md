@@ -1,9 +1,9 @@
 ## Novedades
 
-- **Widgets en perspectiva:** mantén Ctrl y arrastra un widget para girarlo en 3D, o usa "Perspectiva" en Personalizar.
-- Funciona en todos, también en la música con pelota, vinilo o tarjeta y en la letra. Los botones siguen respondiendo.
+- **Fondo en tus carpetas:** el Explorador de archivos de Windows puede llevar un fondo suave, con los colores de tu fondo de pantalla, o de vidrio.
+- **Opciones del Explorador a un clic:** menú completo del clic derecho, extensiones, archivos ocultos, lista compacta, archivos recientes y en qué carpeta se abre.
 
-Un widget inclinado no usa el desenfoque del vidrio, porque Windows solo lo aplica a rectángulos derechos. Al enderezarlo, vuelve.
+El fondo se ve en la carpeta que estás usando y con las aplicaciones en oscuro. La barra de botones, Inicio y Galería conservan su color, porque Windows los pinta sólidos. **Restaurar Windows** deshace todo.
 
 ## Instalar
 

@@ -81,6 +81,9 @@ namespace HKTDesk
         public string VentanaBorde { get; set; }
         public int VentanaEsquinas { get; set; }
 
+        /// Fondo de las ventanas del Explorador de archivos: 0 original, 1 suave, 2 vidrio.
+        public int ExploradorFondo { get; set; }
+
         public string WidgetFondo { get; set; }
         public string WidgetTexto { get; set; }
         public int WidgetOpacidad { get; set; }
@@ -372,6 +375,7 @@ namespace HKTDesk
                         case "lnk": Iconos.EscribirAcceso(o.Ruta, o.Valor); break;
                         case "carpeta": Iconos.EscribirCarpeta(o.Ruta, o.Valor); break;
                         case "tamaño": Iconos.EscribirTamaño(int.Parse(o.Valor)); break;
+                        case "menu": Explorador.EscribirMenu(o.Valor == "True"); break;
                         case "ocultos": Iconos.Visibles = o.Valor == "True"; break;
                     }
                     lock (Datos.Originales) Datos.Originales.Remove(o);
@@ -381,7 +385,7 @@ namespace HKTDesk
             Datos.GuardarOriginales();
             Difundir("ImmersiveColorSet");
             Difundir("TraySettings");
-            RefrescarIconos();
+            try { Explorador.Refrescar(); } catch (Exception e) { errores.Add("carpetas abiertas: " + e.Message); }
             return errores;
         }
     }

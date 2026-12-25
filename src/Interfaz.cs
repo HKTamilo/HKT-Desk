@@ -38,6 +38,7 @@ namespace HKTDesk
             new Seccion { Id = 1, Nombre = "Barra de tareas", Glifo = "\uE90E", Color = "007AFF" },
             new Seccion { Id = 8, Nombre = "Inicio", Glifo = "\uE71D", Color = "28A745" },
             new Seccion { Id = 4, Nombre = "Ventanas", Glifo = "\uE737", Color = "1D9BD1" },
+            new Seccion { Id = 10, Nombre = "Explorador", Glifo = "\uEC50", Color = "E0A100" },
             new Seccion { Id = 6, Nombre = "Widgets", Glifo = "\uECA5", Color = "FF2D55" },
             null,
             new Seccion { Id = 2, Nombre = "Tema y color", Glifo = "\uE793", Color = "48484A" },
@@ -474,7 +475,7 @@ namespace HKTDesk
         // ---------- navegación ----------
         UIElement Crear(int i)
         {
-            Func<UIElement>[] f = { PaginaEstilos, PaginaBarra, PaginaTema, PaginaIconos, PaginaVentanas, PaginaFondo, PaginaWidgets, PaginaPerfiles, PaginaInicio, PaginaGeneral };
+            Func<UIElement>[] f = { PaginaEstilos, PaginaBarra, PaginaTema, PaginaIconos, PaginaVentanas, PaginaFondo, PaginaWidgets, PaginaPerfiles, PaginaInicio, PaginaGeneral, PaginaExplorador };
             return f[i]();
         }
 

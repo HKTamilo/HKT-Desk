@@ -122,6 +122,7 @@ Todo está ordenado por secciones y tiene buscador. La ventana sigue tu tema cla
 - **Perfiles:** guarda hasta nueve combinaciones y cambia con <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>1</kbd> a <kbd>9</kbd>.
 - **Ventanas:** color de título, texto y borde, y forma de las esquinas.
 - **Iconos:** cambia los de accesos directos, carpetas y sistema con archivos ICO, PNG o JPG.
+- **Explorador:** fondo suave o de vidrio en tus carpetas, menú completo del clic derecho, extensiones, archivos ocultos, lista compacta y en qué carpeta se abre.
 - **Tema:** claro, oscuro o según la hora.
 - **Vuelta atrás:** **General → Restaurar Windows** deshace los cambios hechos con HKT Desk.
 
@@ -149,6 +150,7 @@ No. Tampoco usa drivers.
 - **Barra de tareas:** `src/barra.cpp` es una DLL que Explorer carga mediante la API de diagnóstico XAML de Windows. Es una vía pensada para herramientas de desarrollo: una actualización de Windows puede dejarla sin efecto, y un antivirus podría avisar.
 - **Efecto genio:** toma una imagen de la ventana al minimizarla y la deforma en memoria. No la guarda ni carga nada en otros programas.
 - **Ventanas:** usa atributos de DWM. El cambio dura mientras HKT Desk esté abierto.
+- **Explorador de archivos:** el fondo usa los mismos atributos, solo en la ventana activa y con las aplicaciones en oscuro. Las opciones van al registro del usuario.
 - **Lo demás:** usa el registro del usuario y las API del escritorio.
 
 </details>

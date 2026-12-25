@@ -18,7 +18,7 @@ using Microsoft.Win32;
 using WF = System.Windows.Forms;
 
 [assembly: AssemblyTitle("HKT Desk")]
-[assembly: AssemblyVersion("1.8.0.0")]
+[assembly: AssemblyVersion("1.9.0.0")]
 
 namespace HKTDesk
 {
@@ -95,7 +95,7 @@ namespace HKTDesk
             HwndSource.FromHwnd(h).AddHook(Proc);
             Ventanas.Propia = h;
             Fondo();
-            SystemEvents.UserPreferenceChanged += delegate { Dispatcher.BeginInvoke(new Action(Vestir)); };
+            SystemEvents.UserPreferenceChanged += delegate { Dispatcher.BeginInvoke(new Action(() => { Vestir(); if (a.ExploradorFondo != 0) Explorador.Aplicar(); })); };
 
             bandeja = new WF.NotifyIcon { Text = "HKT Desk", Icon = System.Drawing.Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location), Visible = true };
             bandeja.DoubleClick += delegate { Mostrar(); };
@@ -106,6 +106,7 @@ namespace HKTDesk
             Ir(0);
             if (a.BarraActiva) AplicarBarra();
             if (a.VentanasActivas) Ventanas.Aplicar();
+            Explorador.Aplicar();
             VidrioBarra.Actualizar();
             Widget.AbrirGuardados();
             Inicio.Activar(a.InicioMac);
@@ -130,7 +131,7 @@ namespace HKTDesk
         {
             saliendo = true;
             Datos.Guardar();
-            Ventanas.Soltar();
+            Ventanas.Soltar(); Explorador.Cerrar();
             VidrioBarra.Cerrar();
             Inicio.Activar(false);
             Isla.Activar(false); Conexiones.Activar(false);
@@ -447,6 +448,36 @@ namespace HKTDesk
             return p;
         }
 
+        UIElement PaginaExplorador()
+        {
+            var p = Pagina("El Explorador de archivos de Windows, con otro fondo y las opciones que suele esconder.");
+            bool oscuro = Explorador.Oscuro;
+            Fila(p, "Fondo de las carpetas", oscuro ? "Suave toma los colores de tu fondo de pantalla. Vidrio deja ver lo que hay detrás y se lee mejor sobre algo oscuro. Se nota en la ventana que estás usando, con HKT Desk abierto." : "Se ve con las aplicaciones en oscuro. Puedes activarlas en Tema y color.",
+                Lista(new[] { "Original", "Suave", "Vidrio" }, a.ExploradorFondo, i => { a.ExploradorFondo = i; Datos.Guardar(); Explorador.Aplicar(); Aviso(i == 0 ? "Carpetas con su fondo original" : oscuro ? "Listo. Abre una carpeta para verlo" : "Se verá cuando uses las aplicaciones en oscuro", false); }));
+            Grupo(p, "Clic derecho");
+            Fila(p, "Menú completo", "Muestra todo de una vez, sin pasar por \"Mostrar más opciones\".", Interruptor(Explorador.MenuCompleto, v => Hacer("menuexp", () =>
+            {
+                Explorador.CambiarMenu(v);
+                Dispatcher.BeginInvoke(new Action(ReiniciarExplorer));
+                return "Listo. Se verá al reiniciar Explorer";
+            })));
+            Grupo(p, "Archivos");
+            OpcionExplorador(p, "Extensiones de los archivos", "Como .jpg o .pdf al final del nombre.", Reg.Avanzado, "HideFileExt", 1, 0, 1, "Extensiones a la vista", "Extensiones ocultas");
+            OpcionExplorador(p, "Archivos ocultos", null, Reg.Avanzado, "Hidden", 2, 1, 2, "Archivos ocultos a la vista", "Archivos ocultos escondidos");
+            OpcionExplorador(p, "Lista compacta", "Menos espacio entre archivos.", Reg.Avanzado, "UseCompactMode", 0, 1, 0, "Lista compacta", "Espaciado original");
+            Grupo(p, "Al abrir");
+            Fila(p, "Abrir en", "Se nota en la próxima ventana.", Lista(new[] { "Este equipo", "Inicio", "Descargas" }, Math.Max(0, Math.Min(2, Reg.Entero(Reg.Avanzado, "LaunchTo", 2) - 1)),
+                i => Hacer("abrirexp", () => { Reg.Poner(Reg.Avanzado, "LaunchTo", i + 1, Microsoft.Win32.RegistryValueKind.DWord); return "Se abrirá en " + new[] { "Este equipo", "Inicio", "Descargas" }[i]; })));
+            OpcionExplorador(p, "Archivos recientes en Inicio", null, Explorador.Clave, "ShowRecent", 1, 1, 0, "Recientes a la vista", "Recientes escondidos");
+            OpcionExplorador(p, "Seguir la carpeta en el panel izquierdo", "El árbol se abre hasta donde estás.", Reg.Avanzado, "NavPaneExpandToCurrentFolder", 0, 1, 0, "El panel sigue tu carpeta", "El panel queda quieto");
+            return p;
+        }
+
+        void OpcionExplorador(Panel p, string nombre, string detalle, string ruta, string valor, int defecto, int si, int no, string puesta, string quitada)
+        {
+            Fila(p, nombre, detalle, Interruptor(Reg.Entero(ruta, valor, defecto) == si, v => Hacer("exp" + valor, () => { Explorador.Opcion(ruta, valor, v ? si : no); return v ? puesta : quitada; })));
+        }
+
         UIElement PaginaFondo()
         {
             var p = Pagina("La misma imagen en todos los monitores.");
@@ -538,7 +569,7 @@ namespace HKTDesk
             deDia = null;
             Datos.Guardar();
             AplicarBarra();
-            Ventanas.Aplicar();
+            Ventanas.Aplicar(); Explorador.Aplicar();
             VidrioBarra.Actualizar();
             Widget.Recargar();
             Isla.Activar(a.Isla); Conexiones.Activar(a.Esquina); Genio.Activar(a.Genio);
@@ -593,6 +624,7 @@ namespace HKTDesk
             a.Isla = a.Genio = a.Esquina = false; Isla.Activar(false); Conexiones.Activar(false); Genio.Activar(false);
             a.ColoresAntes = null;
             a.VentanasActivas = false; Ventanas.Aplicar();
+            a.ExploradorFondo = 0; Explorador.Aplicar();
             a.VentanaTitulo = a.VentanaTexto = a.VentanaBorde = ""; a.VentanaEsquinas = 0;
             a.TemaAuto = false; deDia = null;
             a.Vidrio = false; VidrioBarra.Actualizar();
