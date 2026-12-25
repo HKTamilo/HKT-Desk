@@ -86,6 +86,12 @@ namespace HKTDesk
         public string ExploradorTinte { get; set; }
         public int ExploradorOpacidad { get; set; }
         public bool ExploradorIconos { get; set; }
+        public bool ExploradorLateral { get; set; }
+        public bool LateralAtajos { get; set; }
+        public bool LateralHora { get; set; }
+        public bool LateralRed { get; set; }
+        public bool LateralEquipo { get; set; }
+        public List<string> LateralCarpetas { get; set; }
         public Dictionary<string, string> ExploradorVistas { get; set; } // cómo estaba cada carpeta antes de los iconos grandes
         public string ExploradorColor { get; set; }
         public string ExploradorBorde { get; set; }
@@ -115,7 +121,7 @@ namespace HKTDesk
         {
             BarraModo = "normal"; BarraColor = "101820"; BarraOpacidad = 60; BarraLinea = true;
             VentanaTitulo = ""; VentanaTexto = ""; VentanaBorde = "";
-            ExploradorColor = "24466B"; ExploradorTinte = "1E1E22"; ExploradorOpacidad = 74; ExploradorVistas = new Dictionary<string, string>(); ExploradorBorde = ""; CarpetaColor = "AF52DE"; CarpetaEstilo = "windows";
+            ExploradorColor = "24466B"; ExploradorTinte = "1E1E22"; ExploradorOpacidad = 74; LateralAtajos = LateralHora = LateralRed = LateralEquipo = true; LateralCarpetas = new List<string>(); ExploradorVistas = new Dictionary<string, string>(); ExploradorBorde = ""; CarpetaColor = "AF52DE"; CarpetaEstilo = "windows";
             WidgetFondo = "15181E"; WidgetTexto = "FFFFFF"; WidgetOpacidad = 70;
             Widgets = new List<WidgetConf>();
             Tareas = new List<Tarea>(); Equipos = new List<EquipoConf>();

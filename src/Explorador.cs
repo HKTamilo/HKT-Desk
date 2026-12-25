@@ -151,6 +151,83 @@ namespace HKTDesk
             });
         }
 
+        [ComImport, Guid("6d5140c1-7436-11ce-8034-00aa006009fa"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface Servicios { [PreserveSig] int QueryService(ref Guid s, ref Guid i, [MarshalAs(UnmanagedType.IUnknown)] out object o); }
+        [ComImport, Guid("00000114-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface VentanaOle { [PreserveSig] int GetWindow(out IntPtr h); }
+
+        /// Todas las pestañas comparten ventana: la que está a la vista es la primera de sus listas.
+        public static void EnPestana(IntPtr h, Action<dynamic> f)
+        {
+            IntPtr vista = FindWindowEx(h, IntPtr.Zero, "ShellTabWindowClass", null);
+            var hilo = new Thread(() =>
+            {
+                try
+                {
+                    dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application"));
+                    try
+                    {
+                        foreach (dynamic w in shell.Windows())
+                            try
+                            {
+                                if ((long)w.HWND != h.ToInt64()) continue;
+                                Guid s = new Guid("4C96BE40-915C-11CF-99D3-00AA004AE837"), i = new Guid("00000114-0000-0000-C000-000000000046");
+                                object o;
+                                IntPtr suya;
+                                if (((Servicios)(object)w).QueryService(ref s, ref i, out o) != 0 || ((VentanaOle)o).GetWindow(out suya) != 0 || suya != vista) continue;
+                                f(w);
+                                return;
+                            }
+                            catch (Exception) { } // una ventana que se está cerrando o sin archivos
+                    }
+                    finally { Marshal.FinalReleaseComObject(shell); }
+                }
+                catch (COMException) { } // Explorer reiniciándose
+            }) { IsBackground = true };
+            hilo.SetApartmentState(ApartmentState.STA); // desde otros hilos Explorer no dice qué pestaña es
+            hilo.Start();
+        }
+
+        const string Portada = "::{F874310E-B6B7-47DC-BC84-B9E6B38F5903}"; // Inicio: acceso rápido, recientes, favoritos y compartidos
+        static readonly Dictionary<IntPtr, DispatcherTimer> preguntas = new Dictionary<IntPtr, DispatcherTimer>();
+
+        /// El título cambia antes de que la carpeta termine de cargar: se pregunta al tiro y dos veces más.
+        static void DondeLuego(IntPtr h)
+        {
+            if (!Datos.A.ExploradorLateral) return;
+            Donde(h);
+            DispatcherTimer r;
+            if (preguntas.TryGetValue(h, out r)) r.Stop();
+            int vez = 0;
+            r = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
+            var este = r;
+            r.Tick += delegate { if (++vez == 2 || !IsWindow(h)) { este.Stop(); preguntas.Remove(h); } if (IsWindow(h)) Donde(h); };
+            preguntas[h] = r;
+            r.Start();
+        }
+
+        static void Donde(IntPtr h)
+        {
+            if (!Datos.A.ExploradorLateral) return;
+            var hilo = Dispatcher.CurrentDispatcher;
+            EnPestana(h, w =>
+            {
+                string ruta = w.Document.Folder.Self.Path;
+                if (ruta.StartsWith(Portada, StringComparison.OrdinalIgnoreCase)) { w.Navigate2(Lateral.Descargas()); return; }
+                hilo.BeginInvoke(new Action(() => Lateral.Donde(h, ruta)));
+            });
+        }
+
+        /// Con el panel propio sobra el de Windows, y las carpetas nuevas parten en Descargas y no en Inicio.
+        public static void PonerLateral(bool v)
+        {
+            MostrarPanel(!v);
+            if (v) { Reg.Poner(Reg.Avanzado, "LaunchTo", 3, RegistryValueKind.DWord); return; }
+            Original antes;
+            lock (Datos.Originales) antes = Datos.Originales.Find(x => x.Nombre == "LaunchTo");
+            if (antes != null) Reg.Restaurar(antes);
+        }
+
         static void Vista(dynamic d, Dispatcher hilo)
         {
             string ruta = d.Folder.Self.Path;
@@ -193,15 +270,21 @@ namespace HKTDesk
             if (a.B - a.T < 110 * e) return;
             int hueco;
             bool estaba = recortadas.TryGetValue(arriba, out hueco);
-            if (!sin && !estaba) return;
-            if (sin && !estaba)
+            int lado = cerrando ? 0 : Lateral.Ancho(h);
+            bool corrida = corridas.Contains(h);
+            if (!sin && !estaba && lado == 0 && !corrida) return;
+            if (lado > 0) corridas.Add(h); else corridas.Remove(h);
+            if (!estaba)
             {
                 t = FindWindowEx(h, IntPtr.Zero, "ShellTabWindowClass", null);
                 if (t == IntPtr.Zero || !GetWindowRect(t, out r)) return;
                 hueco = Math.Max(0, Math.Min(6, r.T - a.B));
+                t = IntPtr.Zero;
+            }
+            if (sin && !estaba)
+            {
                 recortadas[arriba] = hueco;
                 repuestas[arriba] = 0;
-                t = IntPtr.Zero;
             }
             // Mientras abre la ventana, Explorer borra el recorte. Reponerlo también avisa como movimiento: hay un tope para no girar en círculos.
             if (sin && (GetWindowRgnBox(arriba, out dentro) == 0 || dentro.B != alto) && repuestas[arriba]++ < 40) SetWindowRgn(arriba, CreateRectRgn(0, 0, 20000, alto), true);
@@ -211,13 +294,30 @@ namespace HKTDesk
             var fondo = new Punto { Y = dentro.B };
             ClientToScreen(h, ref fondo);
             while ((t = FindWindowEx(h, t, "ShellTabWindowClass", null)) != IntPtr.Zero)
-                if (GetWindowRect(t, out r) && (r.T != techo || r.B != fondo.Y) && fondo.Y - techo > 60)
+            {
+                if (!GetWindowRect(t, out r)) continue;
+                if (lado > 0 || corrida) { r.L = fondo.X + lado; r.R = fondo.X + dentro.R; }
+                Rect ya;
+                GetWindowRect(t, out ya);
+                if ((ya.T != techo || ya.B != fondo.Y || ya.L != r.L || ya.R != r.R) && fondo.Y - techo > 60)
                 {
                     SetWindowPos(t, IntPtr.Zero, r.L - a.L, techo - a.T, r.R - r.L, fondo.Y - techo, 0x114); // sin copiar lo ya dibujado
                     RedrawWindow(t, IntPtr.Zero, IntPtr.Zero, 0x485);
+                    if (lado > 0) // en el hueco queda dibujado lo que había: negro es transparente para el vidrio
+                    {
+                        IntPtr dc = GetDC(h);
+                        PatBlt(dc, 0, techo - fondo.Y + dentro.B, lado, fondo.Y - techo, 0x42);
+                        ReleaseDC(h, dc);
+                    }
                 }
+            }
         }
 
+        [DllImport("user32")] static extern IntPtr GetDC(IntPtr h);
+        [DllImport("user32")] static extern int ReleaseDC(IntPtr h, IntPtr dc);
+        [DllImport("gdi32")] static extern bool PatBlt(IntPtr dc, int x, int y, int w, int alto, uint op);
+        static readonly HashSet<IntPtr> corridas = new HashSet<IntPtr>(); // con la lista movida para dejar lugar al panel
+        static bool cerrando;
         static DispatcherTimer tras;
         static readonly HashSet<IntPtr> movidas = new HashSet<IntPtr>();
 
@@ -227,14 +327,14 @@ namespace HKTDesk
             if (obj != 0 || hijo != 0) return;
             IntPtr v = GetAncestor(h, 2);
             if (!puestas.Contains(v)) return;
-            if (h == v) Cristal.Seguir(v);
-            if (e == 0x800C) { if (h == v) Vistas(v); return; } // cambió el título: es otra carpeta
+            if (h == v) { Cristal.Seguir(v); Lateral.Seguir(v); }
+            if (e == 0x800C) { if (h == v) { Vistas(v); DondeLuego(v); } return; } // cambió el título: es otra carpeta
             if (e < 0x800B) return;
             movidas.Add(v); // se espera a que termine: a medio camino quedarían restos dibujados
             if (tras == null)
             {
                 tras = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(30) };
-                tras.Tick += delegate { tras.Stop(); foreach (var x in movidas) { if (Datos.A.ExploradorSinBotones && IsWindow(x)) Acomodar(x, true); if (ConCristal) Marco(x); } movidas.Clear(); };
+                tras.Tick += delegate { tras.Stop(); foreach (var x in movidas) { if (IsWindow(x)) { Acomodar(x, Datos.A.ExploradorSinBotones); Lateral.Seguir(x); } if (ConCristal) Marco(x); } movidas.Clear(); };
             }
             tras.Stop(); tras.Start();
         }
@@ -311,8 +411,10 @@ namespace HKTDesk
                 mover[pid] = SetWinEventHook(0x800B, 0x800C, IntPtr.Zero, guardadoMover, pid, 0, 2);
                 cerrar[pid] = SetWinEventHook(0x8001, 0x8003, IntPtr.Zero, guardadoMover, pid, 0, 2);
             }
-            if (a.ExploradorSinBotones) Acomodar(h, true);
+            Acomodar(h, a.ExploradorSinBotones);
+            Lateral.Seguir(h);
             Vistas(h);
+            DondeLuego(h);
             if (a.ExploradorBorde != "") { int c = Ventanas.Color(a.ExploradorBorde); DwmSetWindowAttribute(h, 34, ref c, 4); }
             if (a.ExploradorEsquinas != 0) { int q = a.ExploradorEsquinas; DwmSetWindowAttribute(h, 33, ref q, 4); }
             if (a.ExploradorFondo == 0 || !Oscuro) { Marco(h); return; }
@@ -339,6 +441,7 @@ namespace HKTDesk
         static void Quitar(IntPtr h, bool conBotones)
         {
             Cristal.Cerrar(h);
+            Lateral.Cerrar(h);
             if (!puestas.Remove(h) || !IsWindow(h)) return;
             if (conBotones) Acomodar(h, false);
             var m = new Margenes { T = (int)(90 * GetDpiForWindow(h) / 96) }; // pestañas y barra de dirección, como lo deja Windows
@@ -358,7 +461,7 @@ namespace HKTDesk
 
         public static bool ConCristal { get { return Datos.A.ExploradorFondo == 2 && Oscuro; } }
 
-        public static bool Activo { get { return Datos.A.ExploradorIconos || Datos.A.ExploradorVistas.Count > 0 || Datos.A.ExploradorFondo != 0 || Datos.A.ExploradorBorde != "" || Datos.A.ExploradorSinBotones || Datos.A.ExploradorEsquinas != 0; } }
+        public static bool Activo { get { return Datos.A.ExploradorLateral || Datos.A.ExploradorIconos || Datos.A.ExploradorVistas.Count > 0 || Datos.A.ExploradorFondo != 0 || Datos.A.ExploradorBorde != "" || Datos.A.ExploradorSinBotones || Datos.A.ExploradorEsquinas != 0; } }
 
         /// Debe llamarse desde el hilo de la interfaz: los ganchos necesitan su cola de mensajes.
         public static void Aplicar()
@@ -381,7 +484,9 @@ namespace HKTDesk
             if (frente != IntPtr.Zero) UnhookWinEvent(frente);
             SoltarMover();
             mostrar = frente = IntPtr.Zero;
+            cerrando = true;
             foreach (var h in new List<IntPtr>(puestas)) Quitar(h, true);
+            cerrando = false;
         }
     }
 

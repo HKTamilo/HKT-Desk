@@ -122,7 +122,7 @@ Todo está ordenado por secciones y tiene buscador. La ventana sigue tu tema cla
 - **Perfiles:** guarda hasta nueve combinaciones y cambia con <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>1</kbd> a <kbd>9</kbd>.
 - **Ventanas:** color de título, texto y borde, y forma de las esquinas.
 - **Iconos:** cambia los de accesos directos, carpetas y sistema con archivos ICO, PNG o JPG.
-- **Explorador:** aspecto del menú Inicio con vidrio e iconos grandes, modo simple que deja solo tus archivos, fondo suave, de vidrio o de color, borde, carpetas de colores y las opciones que Windows esconde.
+- **Explorador:** panel propio con tus carpetas, atajos y widgets, aspecto del menú Inicio con vidrio e iconos grandes, modo simple que deja solo tus archivos, fondo suave, de vidrio o de color, borde, carpetas de colores y las opciones que Windows esconde.
 - **Tema:** claro, oscuro o según la hora.
 - **Vuelta atrás:** **General → Restaurar Windows** deshace los cambios hechos con HKT Desk.
 
@@ -150,7 +150,7 @@ No. Tampoco usa drivers.
 - **Barra de tareas:** `src/barra.cpp` es una DLL que Explorer carga mediante la API de diagnóstico XAML de Windows. Es una vía pensada para herramientas de desarrollo: una actualización de Windows puede dejarla sin efecto, y un antivirus podría avisar.
 - **Efecto genio:** toma una imagen de la ventana al minimizarla y la deforma en memoria. No la guarda ni carga nada en otros programas.
 - **Ventanas:** usa atributos de DWM. El cambio dura mientras HKT Desk esté abierto.
-- **Explorador de archivos:** los fondos suave y de color usan los mismos atributos; el suave, solo en la ventana activa. El vidrio es una ventana propia desenfocada que sigue a cada carpeta por detrás. Todos necesitan las aplicaciones en oscuro. El modo simple recorta la fila de botones y sube la lista mientras HKT Desk esté abierto. Las carpetas de color usan `desktop.ini`, como cuando cambias su icono a mano.
+- **Explorador de archivos:** los fondos suave y de color usan los mismos atributos; el suave, solo en la ventana activa. El vidrio es una ventana propia desenfocada que sigue a cada carpeta por detrás. Todos necesitan las aplicaciones en oscuro. El panel propio es otra ventana, pegada sobre el hueco que deja la lista. El modo simple recorta la fila de botones y sube la lista mientras HKT Desk esté abierto. Las carpetas de color usan `desktop.ini`, como cuando cambias su icono a mano.
 - **Lo demás:** usa el registro del usuario y las API del escritorio.
 
 </details>

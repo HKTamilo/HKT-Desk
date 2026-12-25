@@ -18,7 +18,7 @@ using Microsoft.Win32;
 using WF = System.Windows.Forms;
 
 [assembly: AssemblyTitle("HKT Desk")]
-[assembly: AssemblyVersion("1.10.0.0")]
+[assembly: AssemblyVersion("1.11.0.0")]
 
 namespace HKTDesk
 {
@@ -462,8 +462,34 @@ namespace HKTDesk
                 a.ExploradorFondo = v ? 2 : 0;
                 if (v) { a.ExploradorTinte = a.InicioTema == "color" ? Explorador.Legible(a.InicioColor) : "1E1E22"; a.ExploradorOpacidad = Math.Max(74, a.InicioOpacidad); }
                 cambio();
-                Hacer("simple", () => { Explorador.PonerSimple(v); Explorador.MostrarPanel(!v); Dispatcher.BeginInvoke(new Action(() => { if (actual == 10) Ir(10); })); return !v ? "Explorador como lo trae Windows" : oscuro ? "Listo. Abre una carpeta para verlo" : "Listo. El vidrio se ve con las aplicaciones en oscuro"; });
+                Hacer("simple", () => { Explorador.PonerSimple(v); Explorador.MostrarPanel(!v && !a.ExploradorLateral); Dispatcher.BeginInvoke(new Action(() => { if (actual == 10) Ir(10); })); return !v ? "Explorador como lo trae Windows" : oscuro ? "Listo. Abre una carpeta para verlo" : "Listo. El vidrio se ve con las aplicaciones en oscuro"; });
             }));
+            Grupo(p, "Panel propio");
+            Fila(p, "Panel con carpetas y widgets", "Reemplaza al panel izquierdo de Windows. Quita Inicio, con sus recientes, favoritos y compartidos, y abre en Descargas.", Interruptor(a.ExploradorLateral, v =>
+            {
+                a.ExploradorLateral = v; cambio();
+                Hacer("lateral", () => { Explorador.PonerLateral(v); Dispatcher.BeginInvoke(new Action(() => { if (actual == 10) Ir(10); })); return v ? "Listo. Abre una carpeta para verlo" : "Vuelve el panel de Windows"; });
+            }));
+            if (a.ExploradorLateral)
+            {
+                Fila(p, "Atajos", "Carpeta nueva, terminal, copiar la ruta y administrador de tareas.", Interruptor(a.LateralAtajos, v => { a.LateralAtajos = v; cambio(); }));
+                Fila(p, "Hora", null, Interruptor(a.LateralHora, v => { a.LateralHora = v; cambio(); }));
+                Fila(p, "Velocidad de internet", null, Interruptor(a.LateralRed, v => { a.LateralRed = v; cambio(); }));
+                Fila(p, "Uso del equipo", "Procesador, memoria y disco.", Interruptor(a.LateralEquipo, v => { a.LateralEquipo = v; cambio(); }));
+                Fila(p, "Más carpetas", "Se suman a Escritorio, Documentos y Descargas.", Boton("Agregar carpeta…", () =>
+                {
+                    using (var d = new WF.FolderBrowserDialog { Description = "Elige una carpeta para tu panel" })
+                    {
+                        if (d.ShowDialog() != WF.DialogResult.OK || a.LateralCarpetas.Contains(d.SelectedPath)) return;
+                        a.LateralCarpetas.Add(d.SelectedPath); cambio(); Ir(10);
+                    }
+                }));
+                foreach (var r in a.LateralCarpetas.ToList())
+                {
+                    string ruta = r;
+                    Fila(p, Path.GetFileName(ruta) == "" ? ruta : Path.GetFileName(ruta), Path.GetDirectoryName(ruta), Boton("Quitar", () => { a.LateralCarpetas.Remove(ruta); cambio(); Ir(10); }));
+                }
+            }
             Grupo(p, "Simplificar");
             Fila(p, "Modo simple", "Deja tus archivos y poco más: quita la fila de botones, la barra de abajo y los lugares que casi no se usan.", Interruptor(Explorador.Simple, v =>
             {
@@ -565,7 +591,7 @@ namespace HKTDesk
             var dentro = new DockPanel { Margin = new Thickness(12, 10, 12, 8) };
             var lado = new StackPanel { Width = 74 };
             foreach (double w in new[] { 52, 40, 58, 46 }) lado.Children.Add(new Border { Width = w, Height = 6, CornerRadius = new CornerRadius(3), Background = blanco(0x55), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 6) });
-            if (Explorador.PanelVisible) dentro.Children.Add(lado);
+            if (Explorador.PanelVisible || a.ExploradorLateral) dentro.Children.Add(lado);
             var archivos = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
             var foto = CarpetaDibujada();
             foreach (var n in new[] { "Fotos", "Música", "Trabajo" })
@@ -744,7 +770,7 @@ namespace HKTDesk
             a.Isla = a.Genio = a.Esquina = false; Isla.Activar(false); Conexiones.Activar(false); Genio.Activar(false);
             a.ColoresAntes = null;
             a.VentanasActivas = false; Ventanas.Aplicar();
-            a.ExploradorFondo = a.ExploradorEsquinas = 0; a.ExploradorSinBotones = a.ExploradorIconos = false; a.ExploradorBorde = ""; Explorador.Aplicar();
+            a.ExploradorFondo = a.ExploradorEsquinas = 0; a.ExploradorSinBotones = a.ExploradorIconos = a.ExploradorLateral = false; a.ExploradorBorde = ""; Explorador.Aplicar();
             a.VentanaTitulo = a.VentanaTexto = a.VentanaBorde = ""; a.VentanaEsquinas = 0;
             a.TemaAuto = false; deDia = null;
             a.Vidrio = false; VidrioBarra.Actualizar();
