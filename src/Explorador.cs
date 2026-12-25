@@ -35,13 +35,7 @@ namespace HKTDesk
             if (Reg.Entero(Reg.Avanzado, "HideFileExt", 1) == 0) e[0] |= 2;
             SHGetSetSettings(e, 3, true);
             Sistema.RefrescarIconos();
-            dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application"));
-            try
-            {
-                foreach (dynamic w in shell.Windows())
-                    try { w.Refresh(); } catch (Exception) { } // una ventana que se está cerrando
-            }
-            finally { Marshal.FinalReleaseComObject(shell); }
+            EnCarpetas(w => { w.Refresh(); return false; }).Wait(TimeSpan.FromSeconds(4)); // si Explorer está pegado, no se le espera más
         }
 
         /// Una clave vacía del usuario tapa el menú nuevo de Windows 11 y aparece el completo.
@@ -133,22 +127,7 @@ namespace HKTDesk
         {
             if (!Datos.A.ExploradorIconos && Datos.A.ExploradorVistas.Count == 0) return;
             var hilo = Dispatcher.CurrentDispatcher;
-            ThreadPool.QueueUserWorkItem(delegate
-            {
-                lock (vistas)
-                    try
-                    {
-                        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application"));
-                        try
-                        {
-                            foreach (dynamic w in shell.Windows())
-                                try { if ((long)w.HWND == h.ToInt64()) Vista(w.Document, hilo); }
-                                catch (Exception) { } // una ventana que se está cerrando o sin archivos
-                        }
-                        finally { Marshal.FinalReleaseComObject(shell); }
-                    }
-                    catch (COMException) { } // Explorer reiniciándose
-            });
+            EnCarpetas(w => { if ((long)w.HWND == h.ToInt64()) Vista(w.Document, hilo); return false; });
         }
 
         [ComImport, Guid("6d5140c1-7436-11ce-8034-00aa006009fa"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -160,32 +139,45 @@ namespace HKTDesk
         public static void EnPestana(IntPtr h, Action<dynamic> f)
         {
             IntPtr vista = FindWindowEx(h, IntPtr.Zero, "ShellTabWindowClass", null);
-            var hilo = new Thread(() =>
+            EnCarpetas(w =>
+            {
+                if ((long)w.HWND != h.ToInt64()) return false;
+                Guid s = new Guid("4C96BE40-915C-11CF-99D3-00AA004AE837"), i = new Guid("00000114-0000-0000-C000-000000000046");
+                object o;
+                IntPtr suya;
+                if (((Servicios)(object)w).QueryService(ref s, ref i, out o) != 0 || ((VentanaOle)o).GetWindow(out suya) != 0 || suya != vista) return false;
+                f(w);
+                return true;
+            });
+        }
+
+        static Dispatcher cartero;
+        static readonly object unCartero = new object();
+
+        /// Recorre las carpetas abiertas hasta que f devuelva true. Todo lo que se le pide a Explorer pasa por un solo hilo que no se cierra:
+        /// con uno por consulta, las que coincidían se quitaban los objetos entre sí y se caía la aplicación.
+        static System.Threading.Tasks.Task EnCarpetas(Func<dynamic, bool> f)
+        {
+            lock (unCartero)
+                if (cartero == null)
+                {
+                    var listo = new ManualResetEvent(false);
+                    var hilo = new Thread(() => { cartero = Dispatcher.CurrentDispatcher; listo.Set(); Dispatcher.Run(); }) { IsBackground = true, Name = "Explorer" };
+                    hilo.SetApartmentState(ApartmentState.STA); // desde otros hilos Explorer no dice qué pestaña es
+                    hilo.Start();
+                    listo.WaitOne();
+                }
+            return cartero.BeginInvoke(new Action(() =>
             {
                 try
                 {
                     dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application"));
-                    try
-                    {
-                        foreach (dynamic w in shell.Windows())
-                            try
-                            {
-                                if ((long)w.HWND != h.ToInt64()) continue;
-                                Guid s = new Guid("4C96BE40-915C-11CF-99D3-00AA004AE837"), i = new Guid("00000114-0000-0000-C000-000000000046");
-                                object o;
-                                IntPtr suya;
-                                if (((Servicios)(object)w).QueryService(ref s, ref i, out o) != 0 || ((VentanaOle)o).GetWindow(out suya) != 0 || suya != vista) continue;
-                                f(w);
-                                return;
-                            }
-                            catch (Exception) { } // una ventana que se está cerrando o sin archivos
-                    }
-                    finally { Marshal.FinalReleaseComObject(shell); }
+                    foreach (dynamic w in shell.Windows())
+                        try { if (f(w)) return; }
+                        catch (Exception) { } // una ventana que se está cerrando o sin archivos
                 }
-                catch (COMException) { } // Explorer reiniciándose
-            }) { IsBackground = true };
-            hilo.SetApartmentState(ApartmentState.STA); // desde otros hilos Explorer no dice qué pestaña es
-            hilo.Start();
+                catch (Exception) { } // Explorer reiniciándose: ninguna consulta vale una caída
+            })).Task;
         }
 
         const string Portada = "::{F874310E-B6B7-47DC-BC84-B9E6B38F5903}"; // Inicio: acceso rápido, recientes, favoritos y compartidos

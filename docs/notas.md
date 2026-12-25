@@ -1,3 +1,7 @@
+## Arreglado en la 1.11.1
+
+- HKT Desk podía cerrarse solo al usar carpetas con el panel propio o los iconos grandes, y con él se iban los widgets, la isla y el menú Inicio. Si tienes la 1.11.0 o la 1.10.0, actualiza.
+
 ## Novedades
 
 - **Panel propio en el Explorador:** Escritorio, Documentos, Descargas y Este equipo a un clic, más las carpetas que agregues. Marca en cuál estás.
