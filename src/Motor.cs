@@ -81,8 +81,18 @@ namespace HKTDesk
         public string VentanaBorde { get; set; }
         public int VentanaEsquinas { get; set; }
 
-        /// Fondo de las ventanas del Explorador de archivos: 0 original, 1 suave, 2 vidrio.
+        /// Fondo de las ventanas del Explorador de archivos: 0 original, 1 suave, 2 vidrio, 3 color propio.
         public int ExploradorFondo { get; set; }
+        public string ExploradorTinte { get; set; }
+        public int ExploradorOpacidad { get; set; }
+        public bool ExploradorIconos { get; set; }
+        public Dictionary<string, string> ExploradorVistas { get; set; } // cómo estaba cada carpeta antes de los iconos grandes
+        public string ExploradorColor { get; set; }
+        public string ExploradorBorde { get; set; }
+        public int ExploradorEsquinas { get; set; }
+        public bool ExploradorSinBotones { get; set; }
+        public string CarpetaColor { get; set; }   // el último usado al pintar una carpeta
+        public string CarpetaEstilo { get; set; }  // windows o mac
 
         public string WidgetFondo { get; set; }
         public string WidgetTexto { get; set; }
@@ -105,6 +115,7 @@ namespace HKTDesk
         {
             BarraModo = "normal"; BarraColor = "101820"; BarraOpacidad = 60; BarraLinea = true;
             VentanaTitulo = ""; VentanaTexto = ""; VentanaBorde = "";
+            ExploradorColor = "24466B"; ExploradorTinte = "1E1E22"; ExploradorOpacidad = 74; ExploradorVistas = new Dictionary<string, string>(); ExploradorBorde = ""; CarpetaColor = "AF52DE"; CarpetaEstilo = "windows";
             WidgetFondo = "15181E"; WidgetTexto = "FFFFFF"; WidgetOpacidad = 70;
             Widgets = new List<WidgetConf>();
             Tareas = new List<Tarea>(); Equipos = new List<EquipoConf>();
@@ -213,7 +224,8 @@ namespace HKTDesk
                 {
                     object v = k == null ? null : k.GetValue(nombre, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
                     if (v == null) return new KeyValuePair<string, string>("", "");
-                    return new KeyValuePair<string, string>(k.GetValueKind(nombre).ToString(), v.ToString());
+                    var bytes = v as byte[];
+                    return new KeyValuePair<string, string>(k.GetValueKind(nombre).ToString(), bytes != null ? Convert.ToBase64String(bytes) : v.ToString());
                 }
             });
             using (var k = Registry.CurrentUser.CreateSubKey(ruta)) k.SetValue(nombre, valor, clase);
@@ -223,10 +235,17 @@ namespace HKTDesk
         {
             using (var k = Registry.CurrentUser.CreateSubKey(o.Ruta))
             {
-                if (o.Clase == "") { k.DeleteValue(o.Nombre, false); return; }
-                var c = (RegistryValueKind)Enum.Parse(typeof(RegistryValueKind), o.Clase);
-                k.SetValue(o.Nombre, c == RegistryValueKind.DWord ? (object)int.Parse(o.Valor) : o.Valor, c);
+                if (o.Clase != "")
+                {
+                    var c = (RegistryValueKind)Enum.Parse(typeof(RegistryValueKind), o.Clase);
+                    k.SetValue(o.Nombre, c == RegistryValueKind.DWord ? (object)int.Parse(o.Valor) : c == RegistryValueKind.Binary ? (object)Convert.FromBase64String(o.Valor) : o.Valor, c);
+                    return;
+                }
+                k.DeleteValue(o.Nombre, false);
+                if (!o.Ruta.StartsWith(@"Software\Classes\") || k.ValueCount > 0 || k.SubKeyCount > 0) return;
             }
+            // Una clave vacía aquí taparía la que trae Windows.
+            Registry.CurrentUser.DeleteSubKey(o.Ruta, false);
         }
     }
 
@@ -463,9 +482,16 @@ namespace HKTDesk
             }
             else
             {
-                Datos.Recordar("carpeta", i.Ruta, "", () => new KeyValuePair<string, string>("icono", LeerCarpeta(i.Ruta)));
-                EscribirCarpeta(i.Ruta, ico + ",0");
+                PonerEnCarpeta(i.Ruta, ico + ",0");
+                return;
             }
+            Sistema.RefrescarIconos();
+        }
+
+        public static void PonerEnCarpeta(string ruta, string icono)
+        {
+            Datos.Recordar("carpeta", ruta, "", () => new KeyValuePair<string, string>("icono", LeerCarpeta(ruta)));
+            EscribirCarpeta(ruta, icono);
             Sistema.RefrescarIconos();
         }
 
@@ -758,7 +784,7 @@ namespace HKTDesk
             if (obj == 0 && hijo == 0 && Datos.A.VentanasActivas) Pintar(h, false);
         }
 
-        static int Color(string rgb)
+        public static int Color(string rgb)
         {
             if (string.IsNullOrEmpty(rgb)) return -1; // DWMWA_COLOR_DEFAULT
             int c = Convert.ToInt32(rgb, 16);
@@ -773,6 +799,9 @@ namespace HKTDesk
                 : new[] { a.VentanaEsquinas, Color(a.VentanaBorde), Color(a.VentanaTitulo), Color(a.VentanaTexto) };
             for (int i = 0; i < 4; i++) DwmSetWindowAttribute(h, 33 + i, ref v[i], 4);
         }
+
+        /// Vuelve a dejar una ventana con el estilo general.
+        public static void Repintar(IntPtr h) { Pintar(h, !Datos.A.VentanasActivas); }
 
         /// Debe llamarse desde el hilo de la interfaz: el gancho necesita su cola de mensajes.
         public static void Aplicar()

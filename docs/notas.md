@@ -1,9 +1,13 @@
 ## Novedades
 
-- **Fondo en tus carpetas:** el Explorador de archivos de Windows puede llevar un fondo suave, con los colores de tu fondo de pantalla, o de vidrio.
-- **Opciones del Explorador a un clic:** menú completo del clic derecho, extensiones, archivos ocultos, lista compacta, archivos recientes y en qué carpeta se abre.
+- **El Explorador como el menú Inicio:** un interruptor deja las carpetas con vidrio, iconos grandes y solo tus archivos.
+- **Vidrio nuevo:** desenfoca lo que hay detrás con sus colores, sigue encendido cuando la carpeta queda atrás, y eliges tono y opacidad.
+- **Modo simple en el Explorador de archivos:** un interruptor quita la fila de botones, la barra de abajo y los lugares que casi no se usan. También puedes elegir cada parte por separado.
+- **Color en tus carpetas abiertas:** ocho tonos o el que quieras, con borde y esquinas propios.
+- **Carpetas pintadas:** dale color a la carpeta que elijas, con forma de Windows o de Mac, y vuelve a la normal con un botón.
+- **Vista previa:** ves el resultado en la app mientras eliges.
 
-El fondo se ve en la carpeta que estás usando y con las aplicaciones en oscuro. La barra de botones, Inicio y Galería conservan su color, porque Windows los pinta sólidos. **Restaurar Windows** deshace todo.
+Sin la fila de botones, copiar, pegar u ordenar siguen en el clic derecho y en el teclado. **Restaurar Windows** lo deshace; los iconos grandes vuelven a como estaban cuando abres cada carpeta con HKT Desk en marcha.
 
 ## Instalar
 

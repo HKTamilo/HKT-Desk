@@ -423,7 +423,7 @@ namespace HKTDesk
 
         static readonly string[] Paleta = { "0F1115", "FFFFFF", "007AFF", "00A3A3", "34C759", "FFB300", "E4572E", "FF2D55", "AF52DE" };
 
-        UIElement Colores(string actual, bool conDefecto, Action<string> f)
+        UIElement Colores(string actual, bool conDefecto, Action<string> f, string[] paleta = null)
         {
             var p = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             var muestras = new List<Button>();
@@ -431,7 +431,7 @@ namespace HKTDesk
             var hex = new TextBox { Text = actual, Width = 76, MaxLength = 7, Margin = new Thickness(8, 0, 0, 0) };
             AutomationProperties.SetName(hex, "Código del color");
             Action<string> elegir = c => { hex.Text = c; marcar(c); f(c); };
-            foreach (var c in Paleta)
+            foreach (var c in paleta ?? Paleta)
             {
                 string color = c;
                 var b = new Button { Style = (Style)Resources["Muestra"], Background = new SolidColorBrush(Widget.Rgb(c)), Tag = c, ToolTip = "#" + c };
@@ -464,11 +464,11 @@ namespace HKTDesk
         }
 
         // Un selector de color no cabe al lado del texto: va debajo.
-        void FilaColor(Panel p, string nombre, string actual, bool conDefecto, Action<string> f)
+        void FilaColor(Panel p, string nombre, string actual, bool conDefecto, Action<string> f, string[] paleta = null)
         {
             var s = new StackPanel { Margin = new Thickness(0, 2, 0, 2) };
             s.Children.Add(new TextBlock { Text = nombre, Margin = new Thickness(0, 0, 0, 7) });
-            s.Children.Add(Colores(actual, conDefecto, f));
+            s.Children.Add(Colores(actual, conDefecto, f, paleta));
             Agregar(p, nombre, s);
         }
 

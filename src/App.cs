@@ -18,7 +18,7 @@ using Microsoft.Win32;
 using WF = System.Windows.Forms;
 
 [assembly: AssemblyTitle("HKT Desk")]
-[assembly: AssemblyVersion("1.9.0.0")]
+[assembly: AssemblyVersion("1.10.0.0")]
 
 namespace HKTDesk
 {
@@ -95,7 +95,7 @@ namespace HKTDesk
             HwndSource.FromHwnd(h).AddHook(Proc);
             Ventanas.Propia = h;
             Fondo();
-            SystemEvents.UserPreferenceChanged += delegate { Dispatcher.BeginInvoke(new Action(() => { Vestir(); if (a.ExploradorFondo != 0) Explorador.Aplicar(); })); };
+            SystemEvents.UserPreferenceChanged += delegate { Dispatcher.BeginInvoke(new Action(() => { Vestir(); if (Explorador.Activo) Explorador.Aplicar(); })); };
 
             bandeja = new WF.NotifyIcon { Text = "HKT Desk", Icon = System.Drawing.Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location), Visible = true };
             bandeja.DoubleClick += delegate { Mostrar(); };
@@ -148,7 +148,7 @@ namespace HKTDesk
             if ((uint)m == barraCreada && barraCreada != 0)
             {
                 var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
-                t.Tick += delegate { t.Stop(); if (a.BarraActiva) AplicarBarra(); };
+                t.Tick += delegate { t.Stop(); if (a.BarraActiva) AplicarBarra(); Explorador.Aplicar(); };
                 t.Start();
             }
             return IntPtr.Zero;
@@ -452,8 +452,63 @@ namespace HKTDesk
         {
             var p = Pagina("El Explorador de archivos de Windows, con otro fondo y las opciones que suele esconder.");
             bool oscuro = Explorador.Oscuro;
-            Fila(p, "Fondo de las carpetas", oscuro ? "Suave toma los colores de tu fondo de pantalla. Vidrio deja ver lo que hay detrás y se lee mejor sobre algo oscuro. Se nota en la ventana que estás usando, con HKT Desk abierto." : "Se ve con las aplicaciones en oscuro. Puedes activarlas en Tema y color.",
-                Lista(new[] { "Original", "Suave", "Vidrio" }, a.ExploradorFondo, i => { a.ExploradorFondo = i; Datos.Guardar(); Explorador.Aplicar(); Aviso(i == 0 ? "Carpetas con su fondo original" : oscuro ? "Listo. Abre una carpeta para verlo" : "Se verá cuando uses las aplicaciones en oscuro", false); }));
+            var vista = new ContentControl { Content = VistaExplorador(), Focusable = false };
+            Action cambio = () => { Datos.Guardar(); vista.Content = VistaExplorador(); Explorador.Aplicar(); };
+            Grupo(p, null);
+            Agregar(p, null, vista);
+            Fila(p, "Como el menú Inicio", "Vidrio, iconos grandes y solo tus archivos. El panel izquierdo y la barra de abajo cambian en la próxima ventana.", Interruptor(a.ExploradorFondo == 2 && a.ExploradorIconos && a.ExploradorSinBotones, v =>
+            {
+                a.ExploradorSinBotones = a.ExploradorIconos = v;
+                a.ExploradorFondo = v ? 2 : 0;
+                if (v) { a.ExploradorTinte = a.InicioTema == "color" ? Explorador.Legible(a.InicioColor) : "1E1E22"; a.ExploradorOpacidad = Math.Max(74, a.InicioOpacidad); }
+                cambio();
+                Hacer("simple", () => { Explorador.PonerSimple(v); Explorador.MostrarPanel(!v); Dispatcher.BeginInvoke(new Action(() => { if (actual == 10) Ir(10); })); return !v ? "Explorador como lo trae Windows" : oscuro ? "Listo. Abre una carpeta para verlo" : "Listo. El vidrio se ve con las aplicaciones en oscuro"; });
+            }));
+            Grupo(p, "Simplificar");
+            Fila(p, "Modo simple", "Deja tus archivos y poco más: quita la fila de botones, la barra de abajo y los lugares que casi no se usan.", Interruptor(Explorador.Simple, v =>
+            {
+                a.ExploradorSinBotones = v; cambio();
+                Hacer("simple", () => { Explorador.PonerSimple(v); Dispatcher.BeginInvoke(new Action(() => { if (actual == 10) Ir(10); })); return v ? "Explorador en modo simple" : "Explorador completo"; });
+            }));
+            Fila(p, "Fila de botones", "Nuevo, copiar, ordenar… También están en el clic derecho.", Interruptor(!a.ExploradorSinBotones, v => { a.ExploradorSinBotones = !v; cambio(); }));
+            OpcionExplorador(p, "Barra de abajo", "Cuántos archivos hay y cuánto pesan. Se nota en la próxima ventana.", Reg.Avanzado, "ShowStatusBar", 1, 1, 0, "Barra de abajo a la vista", "Barra de abajo escondida");
+            Fila(p, "Panel izquierdo", "Se nota en la próxima ventana.", Interruptor(Explorador.PanelVisible, v => Hacer("panelexp", () => { Explorador.MostrarPanel(v); Dispatcher.BeginInvoke(new Action(() => vista.Content = VistaExplorador())); return v ? "Panel izquierdo a la vista" : "Panel izquierdo escondido"; })));
+            for (int k = 0; k < 3; k++)
+            {
+                int i = k;
+                string n = Explorador.Lugares[i, 0];
+                Fila(p, n + " en el panel", null, Interruptor(Explorador.LugarVisible(i), v => Hacer("lugar" + i, () => { Explorador.MostrarLugar(i, v); return n + (v ? " a la vista" : " fuera del panel"); })));
+            }
+            Fila(p, "Iconos grandes", "En cada carpeta que visites. Al apagarlo, vuelven como estaban cuando las abras.", Interruptor(a.ExploradorIconos, v => { a.ExploradorIconos = v; cambio(); }));
+            Grupo(p, "Ventana");
+            Fila(p, "Fondo", oscuro ? "Se nota con HKT Desk abierto." : "Se ve con las aplicaciones en oscuro. Puedes activarlas en Tema y color.",
+                Segmentos(new[] { "Original", "Suave", "Vidrio", "Color" }, a.ExploradorFondo, i => { a.ExploradorFondo = i; cambio(); Ir(10); }));
+            if (a.ExploradorFondo == 3)
+                FilaColor(p, "Color del fondo", a.ExploradorColor, false, c => { a.ExploradorColor = c; cambio(); if (Explorador.Legible(c) != c) Aviso("Lo oscurecí un poco para que se lean los nombres", false); }, new[] { "24466B", "1A5250", "22532F", "664224", "7A2540", "6E2A63", "54308A", "45454D" });
+            if (a.ExploradorFondo == 2)
+            {
+                FilaColor(p, "Tono del vidrio", a.ExploradorTinte, false, c => { a.ExploradorTinte = c; cambio(); }, new[] { "1E1E22", "10131C", "16263F", "123534", "1B3A25", "42201F", "3B1D3A", "2B1F4A" });
+                Fila(p, "Opacidad", "Más baja, se ve más lo que hay detrás.", Deslizador(20, 95, a.ExploradorOpacidad, " %", v => { a.ExploradorOpacidad = v; cambio(); }));
+            }
+            FilaColor(p, "Borde", a.ExploradorBorde, true, c => { a.ExploradorBorde = c; cambio(); });
+            Fila(p, "Esquinas", null, Lista(new[] { "Como las demás", "Rectas", "Redondeadas", "Poco redondeadas" }, a.ExploradorEsquinas, i => { a.ExploradorEsquinas = i; cambio(); }));
+            Grupo(p, "Carpetas de color");
+            Fila(p, "Forma", null, Segmentos(new[] { "Windows", "Mac" }, a.CarpetaEstilo == "mac" ? 1 : 0, i => { a.CarpetaEstilo = i == 1 ? "mac" : "windows"; cambio(); }));
+            FilaColor(p, "Color de la carpeta", a.CarpetaColor, false, c => { a.CarpetaColor = c; cambio(); }, new[] { "007AFF", "32ADE6", "00A3A3", "34C759", "FFB300", "FF7A1A", "E5383B", "FF2D55", "AF52DE", "8E8E93" });
+            Fila(p, "Pintar una carpeta", "Cambia solo la que elijas, con la forma y el color de arriba.", Boton("Elegir carpeta…", () =>
+            {
+                using (var d = new WF.FolderBrowserDialog { Description = "Elige la carpeta que quieres pintar" })
+                {
+                    if (d.ShowDialog() != WF.DialogResult.OK) return;
+                    string ruta = d.SelectedPath, color = a.CarpetaColor, estilo = a.CarpetaEstilo;
+                    Hacer("pintar" + ruta, () => { Carpetas.Pintar(ruta, color, estilo); Dispatcher.BeginInvoke(new Action(() => { if (actual == 10) Ir(10); })); return "Carpeta " + Path.GetFileName(ruta) + " pintada"; });
+                }
+            }));
+            foreach (var r in Carpetas.Cambiadas())
+            {
+                string ruta = r;
+                Fila(p, Path.GetFileName(ruta), Path.GetDirectoryName(ruta), Boton("Volver a la normal", () => Hacer("pintar" + ruta, () => { Carpetas.Volver(ruta); Dispatcher.BeginInvoke(new Action(() => { if (actual == 10) Ir(10); })); return "Carpeta " + Path.GetFileName(ruta) + " como antes"; })));
+            }
             Grupo(p, "Clic derecho");
             Fila(p, "Menú completo", "Muestra todo de una vez, sin pasar por \"Mostrar más opciones\".", Interruptor(Explorador.MenuCompleto, v => Hacer("menuexp", () =>
             {
@@ -471,6 +526,71 @@ namespace HKTDesk
             OpcionExplorador(p, "Archivos recientes en Inicio", null, Explorador.Clave, "ShowRecent", 1, 1, 0, "Recientes a la vista", "Recientes escondidos");
             OpcionExplorador(p, "Seguir la carpeta en el panel izquierdo", "El árbol se abre hasta donde estás.", Reg.Avanzado, "NavPaneExpandToCurrentFolder", 0, 1, 0, "El panel sigue tu carpeta", "El panel queda quieto");
             return p;
+        }
+
+        /// Una ventana de carpetas en miniatura con lo que está elegido.
+        UIElement VistaExplorador()
+        {
+            Func<string, Color> rgb = Widget.Rgb;
+            Func<byte, Brush> blanco = o => new SolidColorBrush(Color.FromArgb(o, 255, 255, 255));
+            Func<string, string, Brush> mezcla = (x, y) => new LinearGradientBrush(rgb(x), rgb(y), 50);
+            Brush titulo = new SolidColorBrush(rgb("0E1820")), fondo = new SolidColorBrush(rgb("191919"));
+            if (a.ExploradorFondo == 1) fondo = mezcla("1C2A44", "33201B");
+            if (a.ExploradorFondo == 2) { var t = rgb(Explorador.Legible(a.ExploradorTinte)); t.A = (byte)(a.ExploradorOpacidad * 255 / 100); titulo = fondo = new SolidColorBrush(t); }
+            if (a.ExploradorFondo == 3)
+            {
+                var c = rgb(Explorador.Legible(a.ExploradorColor));
+                titulo = new SolidColorBrush(c);
+                fondo = new SolidColorBrush(Color.FromRgb((byte)(c.R + 25), (byte)(c.G + 25), (byte)(c.B + 25)));
+            }
+            double r = new double[] { 8, 0, 8, 4 }[a.ExploradorEsquinas];
+            var g = new Grid();
+            g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(30) });
+            g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(a.ExploradorSinBotones ? 0 : 22) });
+            g.RowDefinitions.Add(new RowDefinition());
+            var alto = new Border { Background = titulo, CornerRadius = new CornerRadius(r, r, 0, 0) };
+            var pest = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            pest.Children.Add(new TextBlock { Text = "Mis cosas", Foreground = Brushes.White, FontSize = 12 });
+            alto.Child = pest;
+            g.Children.Add(alto);
+            var barra = new Border { Background = new SolidColorBrush(rgb("191919")) };
+            var botones = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            foreach (double w in new[] { 34, 10, 10, 10, 10, 30, 24 }) botones.Children.Add(new Border { Width = w, Height = 8, CornerRadius = new CornerRadius(3), Background = blanco(0x70), Margin = new Thickness(0, 0, 9, 0) });
+            barra.Child = botones;
+            Grid.SetRow(barra, 1);
+            g.Children.Add(barra);
+            var cuerpo = new Border { Background = fondo, CornerRadius = new CornerRadius(0, 0, r, r) };
+            Grid.SetRow(cuerpo, 2);
+            g.Children.Add(cuerpo);
+            var dentro = new DockPanel { Margin = new Thickness(12, 10, 12, 8) };
+            var lado = new StackPanel { Width = 74 };
+            foreach (double w in new[] { 52, 40, 58, 46 }) lado.Children.Add(new Border { Width = w, Height = 6, CornerRadius = new CornerRadius(3), Background = blanco(0x55), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 6) });
+            if (Explorador.PanelVisible) dentro.Children.Add(lado);
+            var archivos = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+            var foto = CarpetaDibujada();
+            foreach (var n in new[] { "Fotos", "Música", "Trabajo" })
+            {
+                var s = new StackPanel { Width = 84 };
+                s.Children.Add(new Image { Source = foto, Width = 56, Height = 56 });
+                s.Children.Add(new TextBlock { Text = n, Foreground = Brushes.White, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center });
+                archivos.Children.Add(s);
+            }
+            dentro.Children.Add(archivos);
+            cuerpo.Child = dentro;
+            var ventana = new Border { Child = g, Width = 400, Height = 160, CornerRadius = new CornerRadius(r), BorderThickness = new Thickness(1.5), BorderBrush = a.ExploradorBorde == "" ? blanco(0x28) : new SolidColorBrush(rgb(a.ExploradorBorde)), HorizontalAlignment = HorizontalAlignment.Center };
+            System.Windows.Automation.AutomationProperties.SetName(ventana, "Vista previa de una carpeta");
+            return new Border { Child = ventana, Padding = new Thickness(0, 16, 0, 16), CornerRadius = new CornerRadius(8), Background = mezcla("3F5FBF", "B4552F") };
+        }
+
+        ImageSource CarpetaDibujada()
+        {
+            using (var b = Carpetas.Dibujar(a.CarpetaColor, a.CarpetaEstilo, 96))
+            using (var m = new MemoryStream())
+            {
+                b.Save(m, System.Drawing.Imaging.ImageFormat.Png);
+                m.Position = 0;
+                return System.Windows.Media.Imaging.BitmapFrame.Create(m, System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+            }
         }
 
         void OpcionExplorador(Panel p, string nombre, string detalle, string ruta, string valor, int defecto, int si, int no, string puesta, string quitada)
@@ -624,7 +744,7 @@ namespace HKTDesk
             a.Isla = a.Genio = a.Esquina = false; Isla.Activar(false); Conexiones.Activar(false); Genio.Activar(false);
             a.ColoresAntes = null;
             a.VentanasActivas = false; Ventanas.Aplicar();
-            a.ExploradorFondo = 0; Explorador.Aplicar();
+            a.ExploradorFondo = a.ExploradorEsquinas = 0; a.ExploradorSinBotones = a.ExploradorIconos = false; a.ExploradorBorde = ""; Explorador.Aplicar();
             a.VentanaTitulo = a.VentanaTexto = a.VentanaBorde = ""; a.VentanaEsquinas = 0;
             a.TemaAuto = false; deDia = null;
             a.Vidrio = false; VidrioBarra.Actualizar();
