@@ -421,7 +421,9 @@ namespace HKTDesk
             }
         }
 
-        static Brush Nivel(double v) { return new SolidColorBrush(Widget.Rgb(v >= 90 ? "FF6B5E" : v >= 75 ? "FFB340" : "4C9DFF")); }
+        static readonly Brush Rojo = Fijo("FF6B5E"), Amarillo = Fijo("FFB340"), Azul = Fijo("4C9DFF");
+        static Brush Fijo(string c) { var b = new SolidColorBrush(Widget.Rgb(c)); b.Freeze(); return b; }
+        static Brush Nivel(double v) { return v >= 90 ? Rojo : v >= 75 ? Amarillo : Azul; }
 
         void EscribirDiscos()
         {

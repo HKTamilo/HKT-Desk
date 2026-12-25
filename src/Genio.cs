@@ -66,6 +66,7 @@ namespace HKTDesk
         static Rect4 marco, entera;        // la parte visible de la ventana y la ventana con sus bordes invisibles
         static volatile object destino;    // Rect4 del icono en la barra, buscado aparte
         static bool calmada;
+        static DispatcherTimer limpieza;
         static bool volando;               // al esperar a los otros hilos pueden entrar avisos: durante el vuelo se ignoran
         static Aviso alAviso;
         public static int Vuelos;
@@ -86,6 +87,8 @@ namespace HKTDesk
                 alAviso = AlAviso;
                 IntPtr a = SetWinEventHook(3, 3, IntPtr.Zero, alAviso, 0, 0, 0), b = SetWinEventHook(0x16, 0x17, IntPtr.Zero, alAviso, 0, 0, 0);
                 var reloj = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+                limpieza = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+                limpieza.Tick += delegate { limpieza.Stop(); Sobrante.Soltar(); };
                 reloj.Tick += delegate { Repasar(); };
                 reloj.Start();
                 listo.Set();
@@ -241,6 +244,7 @@ namespace HKTDesk
                 if (dc != IntPtr.Zero) DeleteDC(dc);
                 Soltar();
                 volando = false;
+                limpieza.Stop(); limpieza.Start(); // la copia de la ventana pesa varios MB
                 Dispatcher.CurrentDispatcher.BeginInvoke(new Action(Repasar)); // prepara la ventana que quedó al frente
             }
         }

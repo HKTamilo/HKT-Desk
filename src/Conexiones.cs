@@ -128,9 +128,12 @@ namespace HKTDesk
             return r.L <= m.Left && r.T <= m.Top && r.R >= m.Right && r.B >= m.Bottom;
         }
 
+        System.Drawing.Point raton;
         void Latir()
         {
             var c = WF.Cursor.Position;
+            if (!visible && c == raton && desde == DateTime.MaxValue) return; // nada se movió
+            raton = c;
             var p = WF.Screen.FromPoint(c);
             bool esquina = c.X >= p.Bounds.Right - 3 && c.Y <= p.Bounds.Top + 2;
             if (!esquina) { desde = DateTime.MaxValue; apretado = false; }

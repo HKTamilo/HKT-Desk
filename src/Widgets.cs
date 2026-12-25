@@ -25,6 +25,27 @@ namespace HKTDesk
 
         [DllImport("user32")] static extern int GetWindowLong(IntPtr h, int i);
         [DllImport("user32")] static extern int SetWindowLong(IntPtr h, int i, int v);
+        [StructLayout(LayoutKind.Sequential)] struct Rect4 { public int L, T, R, B; }
+        [DllImport("user32")] static extern IntPtr GetWindow(IntPtr h, uint que);
+        [DllImport("user32")] static extern bool GetWindowRect(IntPtr h, out Rect4 r);
+        [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);
+        [DllImport("user32")] static extern bool IsIconic(IntPtr h);
+        [DllImport("dwmapi")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int t);
+        [DllImport("dwmapi")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out Rect4 v, int t);
+
+        /// Si una sola ventana lo cubre entero. Entonces no vale la pena animar nada.
+        bool Tapado()
+        {
+            IntPtr yo = new WindowInteropHelper(this).Handle; Rect4 r, v; int oculta;
+            if (yo == IntPtr.Zero || !GetWindowRect(yo, out r)) return false;
+            for (IntPtr w = GetWindow(yo, 3); w != IntPtr.Zero; w = GetWindow(w, 3)) // 3: la que está justo encima
+            {
+                if (!IsWindowVisible(w) || IsIconic(w) || (GetWindowLong(w, -20) & 0x80020) != 0) continue; // las que pueden ser transparentes no cuentan
+                if (DwmGetWindowAttribute(w, 14, out oculta, 4) == 0 && oculta != 0) continue; // de otro escritorio o suspendida
+                if (DwmGetWindowAttribute(w, 9, out v, 16) == 0 && v.L <= r.L && v.T <= r.T && v.R >= r.R && v.B >= r.B) return true;
+            }
+            return false;
+        }
         [DllImport("kernel32")] static extern bool GetSystemTimes(out long libre, out long nucleo, out long usuario);
         [DllImport("kernel32")] static extern bool GlobalMemoryStatusEx(ref Memoria m);
         [StructLayout(LayoutKind.Sequential)]
@@ -673,8 +694,8 @@ namespace HKTDesk
                         else arte.SetBinding(Vivo.PincelProperty, new System.Windows.Data.Binding("Foreground") { Source = this });
                         if (Animar) { arte.BeginAnimation(OpacityProperty, Curva(0, 1, 260)); titulo.BeginAnimation(OpacityProperty, Curva(0, 1, 260)); }
                     }
-                    figura.Data = Geometry.Parse(m.Sonando ? Musica.IconoPausa : Musica.IconoPlay);
-                    onda.Sonando = arte.Sonando = m.Sonando;
+                    figura.Data = Musica.Icono(m.Sonando);
+                    onda.Sonando = arte.Sonando = m.Sonando && !Tapado();
                     botones.IsEnabled = m.HaySesion;
                     botones.Opacity = m.HaySesion ? 1 : 0.35;
                 }

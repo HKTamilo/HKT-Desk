@@ -566,15 +566,32 @@ namespace HKTDesk
             Dispatcher.BeginInvoke(new Action(() => { if (primero == null) no.Focus(); else { primero.Focus(); primero.SelectAll(); } }), DispatcherPriority.Input);
         }
 
+        [DllImport("kernel32", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandle(string n);
+        [DllImport("kernel32")] static extern IntPtr FindResource(IntPtr m, IntPtr n, IntPtr tipo);
+        [DllImport("kernel32")] static extern IntPtr LoadResource(IntPtr m, IntPtr r);
+        [DllImport("kernel32")] static extern IntPtr LockResource(IntPtr r);
+        [DllImport("kernel32")] static extern int SizeofResource(IntPtr m, IntPtr r);
+
+        [DllImport("user32")] static extern int LookupIconIdFromDirectoryEx(IntPtr grupo, bool icono, int w, int h, uint f);
+
+        /// El dibujo de 256 del icono que ya lleva el programa, así no va dos veces en el archivo.
+        static System.IO.Stream Grande()
+        {
+            IntPtr m = GetModuleHandle(null), g = FindResource(m, new IntPtr(32512), new IntPtr(14));
+            IntPtr r = g == IntPtr.Zero ? g : FindResource(m, new IntPtr(LookupIconIdFromDirectoryEx(LockResource(LoadResource(m, g)), true, 256, 256, 0)), new IntPtr(3));
+            if (r == IntPtr.Zero) throw new InvalidOperationException("Falta el icono del programa.");
+            var b = new byte[SizeofResource(m, r)];
+            Marshal.Copy(LockResource(LoadResource(m, r)), b, 0, b.Length);
+            return new System.IO.MemoryStream(b);
+        }
+
         static ImageSource iconoApp;
         internal static ImageSource IconoApp()
         {
             if (iconoApp != null) return iconoApp;
-            using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("icono.ico"))
+            using (var s = Grande())
             {
-                if (s == null) return null;
-                var d = new IconBitmapDecoder(s, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
-                var f = d.Frames.OrderByDescending(x => x.PixelWidth).First();
+                var f = BitmapDecoder.Create(s, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
                 if (f.CanFreeze) f.Freeze(); // también lo usa el hilo que carga el Inicio
                 return iconoApp = f;
             }

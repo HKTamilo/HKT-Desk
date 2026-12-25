@@ -122,11 +122,15 @@ namespace HKTDesk
                 string c = System.IO.Path.Combine(Datos.Carpeta, "fuentes");
                 Directory.CreateDirectory(c);
                 foreach (string n in new[] { "Rubik.ttf", "OFL-Rubik.txt" })
-                    using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(n))
+                    using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(n + ".gz"))
                     {
+                        // Los últimos cuatro bytes de un gzip son el tamaño del original.
+                        var fin = new byte[4];
+                        s.Seek(-4, SeekOrigin.End); s.Read(fin, 0, 4); s.Position = 0;
                         var f = new FileInfo(System.IO.Path.Combine(c, n));
-                        if (f.Exists && f.Length == s.Length) continue;
-                        using (var d = f.Create()) s.CopyTo(d);
+                        if (f.Exists && f.Length == BitConverter.ToInt32(fin, 0)) continue;
+                        using (var g = new System.IO.Compression.GZipStream(s, System.IO.Compression.CompressionMode.Decompress))
+                        using (var d = f.Create()) g.CopyTo(d);
                     }
                 return rubik = new FontFamily(new Uri(c + "\\"), "./#Rubik");
             }
@@ -257,7 +261,7 @@ namespace HKTDesk
                         caratula = m.Caratula; vestir(caratula);
                         if (Animar) { tapa.BeginAnimation(OpacityProperty, Curva(0, 1, 320)); titulo.BeginAnimation(OpacityProperty, Curva(0, 1, 260)); }
                     }
-                    figura.Data = Geometry.Parse(m.Sonando ? Musica.IconoPausa : Musica.IconoPlay);
+                    figura.Data = Musica.Icono(m.Sonando);
                     avance(m.Posicion, m.Duracion);
                     controles.IsEnabled = m.HaySesion; controles.Opacity = m.HaySesion ? 1 : 0.35;
                     bAzar.IsEnabled = m.PuedeAzar; gAzar.Opacity = !m.PuedeAzar ? 0.25 : m.Azar ? 1 : 0.55;
@@ -382,8 +386,8 @@ namespace HKTDesk
                     string clave = m.HaySesion && m.Titulo != "" ? m.Titulo + "|" + m.Artista : null;
                     if (clave != cancion || primera) { primera = false; cancion = clave; largo = m.Duracion; if (clave == null) { pedido++; decir("Pon una canción y aparece su letra"); } else { var nada = buscar(); } }
                     else if (clave != null && (DateTime.Now > otra || letra == null && largo <= 0 && m.Duracion > 0)) { largo = m.Duracion; var nada = buscar(); } // la duración suele llegar después del título
-                    // Con un juego o video a pantalla completa no se mueve nada.
-                    bool vivo = m.Sonando && letra != null && !Conexiones.PantallaCompleta();
+                    // Con un juego o video a pantalla completa, o detrás de otra ventana, no se mueve nada.
+                    bool vivo = m.Sonando && letra != null && !Conexiones.PantallaCompleta() && !Tapado();
                     if (vivo != fino.IsEnabled) { if (vivo) fino.Start(); else fino.Stop(); }
                     if (!vivo) poner(m.Posicion + 0.2);
                 }

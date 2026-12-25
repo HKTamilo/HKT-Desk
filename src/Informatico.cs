@@ -24,6 +24,7 @@ namespace HKTDesk
         bool informatico;
         TextBlock encendido, direccion, aviso, estadoGrandes;
         StackPanel procesos, grandes;
+        KeyValuePair<string, long>[] procesosPuestos;
         Buscador busqueda;
 
         void Informatico(bool v)
@@ -76,7 +77,7 @@ namespace HKTDesk
             p.Children.Add(h);
 
             p.Children.Add(Titulo("Lo que más memoria usa"));
-            procesos = new StackPanel();
+            procesos = new StackPanel(); procesosPuestos = null;
             p.Children.Add(Tarjeta(procesos));
 
             p.Children.Add(Titulo("Red"));
@@ -158,6 +159,8 @@ namespace HKTDesk
             encendido.Text = t.TotalDays >= 1 ? (int)t.TotalDays + (t.TotalDays < 2 ? " día " : " días ") + t.Hours + " h" : t.Hours > 0 ? t.Hours + " h " + t.Minutes + " min" : t.Minutes + " min";
             direccion.Text = Medidor.Ip == "" ? "Sin conexión" : Medidor.Ip;
             var lista = Medidor.Procesos;
+            if (lista == procesosPuestos) return;
+            procesosPuestos = lista;
             procesos.Children.Clear();
             if (lista.Length == 0) procesos.Children.Add(Texto("Midiendo…", 12.5, 0xB4));
             foreach (var x in lista)
@@ -242,10 +245,11 @@ namespace HKTDesk
             var v = Texto(Tamaño(tam), 12.5, 0xFF); v.FontWeight = FontWeights.SemiBold; v.Width = 74; v.TextAlignment = TextAlignment.Right;
             DockPanel.SetDock(v, Dock.Right);
             var s = new StackPanel();
-            s.Children.Add(Texto(System.IO.Path.GetFileName(ruta), 12.5, 0xF2));
-            s.Children.Add(Texto(System.IO.Path.GetDirectoryName(ruta), 11, 0x96));
+            int corte = ruta.LastIndexOf('\\'); // Path no admite rutas de más de 260 letras
+            s.Children.Add(Texto(ruta.Substring(corte + 1), 12.5, 0xF2));
+            s.Children.Add(Texto(ruta.Substring(0, corte), 11, 0x96));
             d.Children.Add(v); d.Children.Add(s);
-            var b = Tocable(d, System.IO.Path.GetFileName(ruta), () => Mostrar(ruta));
+            var b = Tocable(d, ruta.Substring(corte + 1), () => Mostrar(ruta));
             b.ToolTip = ruta;
             grandes.Children.Add(b);
         }
@@ -253,7 +257,8 @@ namespace HKTDesk
         /// Va a la carpeta del archivo y lo deja elegido.
         void Mostrar(string ruta)
         {
-            string dir = System.IO.Path.GetDirectoryName(ruta), n = System.IO.Path.GetFileName(ruta);
+            int corte = ruta.LastIndexOf('\\');
+            string dir = ruta.Substring(0, corte < 3 ? 3 : corte), n = ruta.Substring(corte + 1);
             Informatico(false);
             Explorador.EnPestana(carpeta, w =>
             {
@@ -286,34 +291,49 @@ namespace HKTDesk
             new Thread(() => { try { Recorrer(donde); } finally { lista = true; } }) { IsBackground = true, Priority = ThreadPriority.BelowNormal }.Start();
         }
 
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode, Pack = 4)]
+        struct Hallado
+        {
+            public uint Atributos; public long Creado, Usado, Escrito; public uint Alto, Bajo, a, b;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string Nombre;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 14)] public string Corto;
+        }
+        [DllImport("kernel32", CharSet = CharSet.Unicode)] static extern IntPtr FindFirstFileEx(string f, int nivel, out Hallado d, int que, IntPtr filtro, int extra);
+        [DllImport("kernel32", CharSet = CharSet.Unicode)] static extern bool FindNextFile(IntPtr h, out Hallado d);
+        [DllImport("kernel32")] static extern bool FindClose(IntPtr h);
+
+        /// Directo a Windows: pide muchos nombres de una vez y admite rutas de más de 260 letras, como las de node_modules.
         void Recorrer(string donde)
         {
             var faltan = new Stack<string>();
-            faltan.Push(donde);
+            faltan.Push(donde.TrimEnd('\\'));
             while (faltan.Count > 0 && !parar)
+            {
+                string dir = faltan.Pop();
+                Hallado d;
+                IntPtr h = FindFirstFileEx((dir.StartsWith(@"\\") ? @"\\?\UNC" + dir.Substring(1) : @"\\?\" + dir) + @"\*", 1, out d, 0, IntPtr.Zero, 2);
+                if (h == new IntPtr(-1)) continue; // sin permiso, de otro usuario o recién borrada
                 try
                 {
-                    foreach (var x in new DirectoryInfo(faltan.Pop()).EnumerateFileSystemInfos())
+                    do
                     {
-                        if (parar) return;
-                        var f = x as FileInfo;
-                        if (f == null) { if ((x.Attributes & FileAttributes.ReparsePoint) == 0) faltan.Push(x.FullName); continue; }
+                        bool enlace = (d.Atributos & 0x400) != 0;
+                        if ((d.Atributos & 0x10) != 0) { if (!enlace && d.Nombre != "." && d.Nombre != "..") faltan.Push(dir + "\\" + d.Nombre); continue; }
                         Interlocked.Increment(ref vistos);
-                        if (((int)f.Attributes & (0x1000 | 0x400000)) != 0 || f.Length < 10485760) continue; // los que están solo en la nube no ocupan espacio
+                        long tam = (long)d.Alto << 32 | d.Bajo;
+                        if ((d.Atributos & (0x1000 | 0x400000)) != 0 || tam < 10485760) continue; // los que están solo en la nube no ocupan espacio
                         lock (mayores)
                         {
-                            mayores.Add(new KeyValuePair<string, long>(f.FullName, f.Length));
+                            mayores.Add(new KeyValuePair<string, long>(dir + "\\" + d.Nombre, tam));
                             if (mayores.Count < 200) continue;
                             var q = mayores.OrderByDescending(y => y.Value).Take(40).ToList();
                             mayores.Clear(); mayores.AddRange(q);
                         }
                     }
+                    while (!parar && FindNextFile(h, out d));
                 }
-                catch (UnauthorizedAccessException) { } // carpetas de otros usuarios o del sistema
-                catch (IOException) { }
-                catch (System.Security.SecurityException) { }
-                catch (ArgumentException) { }
-                catch (NotSupportedException) { }
+                finally { FindClose(h); }
+            }
         }
     }
 }

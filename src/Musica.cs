@@ -32,6 +32,9 @@ namespace HKTDesk
         GlobalSystemMediaTransportControlsSession sesion;
 
         public const string IconoPlay = "M3,1 L15,8 L3,15 Z", IconoPausa = "M3,1 H6.5 V15 H3 Z M9.5,1 H13 V15 H9.5 Z";
+        static readonly System.Windows.Media.Geometry play = System.Windows.Media.Geometry.Parse(IconoPlay), pausa = System.Windows.Media.Geometry.Parse(IconoPausa);
+        /// El botón que corresponde: pausa si está sonando.
+        public static System.Windows.Media.Geometry Icono(bool sonando) { return sonando ? pausa : play; }
 
         public string Titulo = "", Artista = "";
         public bool Sonando, HaySesion;

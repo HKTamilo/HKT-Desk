@@ -308,7 +308,7 @@ namespace HKTDesk
                     tapa.Background = tapaGrande.Background = b;
                     if (musica.Caratula != null) onda.Pincel = new SolidColorBrush(Musica.Dominante(musica.Caratula));
                 }
-                figura.Data = Geometry.Parse(musica.Sonando ? Musica.IconoPausa : Musica.IconoPlay);
+                figura.Data = Musica.Icono(musica.Sonando);
                 gMusica.Visibility = musica.HaySesion && musica.Sonando ? Visibility.Visible : Visibility.Collapsed;
                 onda.Sonando = musica.Sonando && estado == 2;
                 bool antes = tMusica.Visibility == Visibility.Visible;

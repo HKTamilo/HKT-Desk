@@ -18,7 +18,7 @@ using Microsoft.Win32;
 using WF = System.Windows.Forms;
 
 [assembly: AssemblyTitle("HKT Desk")]
-[assembly: AssemblyVersion("1.12.0.0")]
+[assembly: AssemblyVersion("1.13.0.0")]
 
 namespace HKTDesk
 {
@@ -29,6 +29,7 @@ namespace HKTDesk
         [STAThread]
         static void Main(string[] args)
         {
+            if (args.Length > 1 && args[0] == "--catalogo") { SetProcessDPIAware(); Environment.Exit(Catalogo.Crear(int.Parse(args[1]), args.Contains("todo"))); }
             bool nuevo;
             using (var m = new Mutex(true, "HKTDesk.Unico", out nuevo))
             using (var abrir = new EventWaitHandle(false, EventResetMode.AutoReset, "HKTDesk.Abrir"))

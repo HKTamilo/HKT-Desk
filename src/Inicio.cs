@@ -225,7 +225,7 @@ namespace HKTDesk
 
     class PanelInicio : Window
     {
-        class App { public string Nombre, Clave, Id, Imagen; public int Lado; public BitmapSource Icono; public bool Extra; }
+        class App { public string Nombre, Clave, Id, Imagen; public int Lado, Huella; public BitmapSource Icono; public bool Extra; }
 
         const double Aire = 44;
         double ancho, alto, celdaAncho, celdaAlto;
@@ -302,7 +302,7 @@ namespace HKTDesk
             Medir(WF.Screen.PrimaryScreen.WorkingArea);
             h = new WindowInteropHelper(this).EnsureHandle();
             SetWindowLong(h, -20, GetWindowLong(h, -20) | 0x80); // fuera de Alt+Tab
-            Cargar();
+            Cargar(true);
         }
 
         static readonly FontFamily Glifos = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets");
@@ -324,65 +324,82 @@ namespace HKTDesk
                 || new[] { "uninstall", "desinstalar", "readme", "release notes" }.Any(n.Contains);
         }
 
-        void Cargar()
+        /// todo: vuelve a pedir cada icono, por si una aplicación se actualizó y lo cambió.
+        void Cargar(bool todo = false)
         {
             if (cargando) return;
             cargando = true;
             int lado = (int)Math.Ceiling(A.InicioIcono * 2 * k);
             var propias = new Dictionary<string, string>(A.InicioImagenes);
-            string yo = System.Reflection.Assembly.GetExecutingAssembly().Location;
+            var previas = apps;
             var t = new Thread(() =>
             {
-                var l = new List<App>();
+                Action<List<Catalogo.Ficha>> poner = f => { if (f != null) { var l = Vestidas(f, previas, propias, lado); previas = l; Dispatcher.BeginInvoke(new Action(() => Poner(l))); } };
+                bool bien = false;
                 try
                 {
-                    dynamic sh = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application"));
-                    foreach (dynamic i in sh.NameSpace("shell:AppsFolder").Items())
+                    var guardado = Catalogo.Leer(lado);
+                    bool visto = guardado != null;
+                    poner(guardado);
+                    if (visto && todo) Thread.Sleep(4000); // recién abierto: que Windows termine de partir
+                    int r = Catalogo.Actualizar(lado, todo, () =>
                     {
-                        string n = i.Name, id = i.Path;
-                        l.Add(new App { Nombre = n, Clave = Plano(n), Id = id, Extra = EsExtra(n, id) });
-                    }
-                    var previas = apps;
-                    l = l.OrderBy(x => x.Nombre, StringComparer.CurrentCultureIgnoreCase).ToList();
-                    var antes = previas.GroupBy(x => x.Id + "|" + x.Nombre).ToDictionary(x => x.Key, x => x.First());
-                    var nombres = l;
-                    if (antes.Count == 0) Dispatcher.BeginInvoke(new Action(() => { apps = nombres; if (abierto) Pintar(); })); // los iconos tardan unos segundos la primera vez
-                    foreach (var x in l)
-                    {
-                        App v;
-                        propias.TryGetValue(x.Id, out x.Imagen); x.Lado = lado;
-                        if (antes.TryGetValue(x.Id + "|" + x.Nombre, out v) && v.Icono != null && v.Lado == lado && v.Imagen == x.Imagen) x.Icono = v.Icono;
-                        else x.Icono = Achicar(DeArchivo(x.Imagen) ?? (x.Id.Equals(yo, StringComparison.OrdinalIgnoreCase) ? Principal.IconoApp() as BitmapSource : null) ?? Iconos.DeApp(x.Id, 256), lado);
-                    }
+                        if (visto) return;
+                        var nombres = Catalogo.Leer(lado);
+                        visto = nombres != null;
+                        poner(nombres);
+                    });
+                    if (r == 2) poner(Catalogo.Reunir(lado, guardado ?? new List<Catalogo.Ficha>(), null)); // sin proceso aparte, aquí mismo
+                    else if (r == 1) poner(Catalogo.Leer(lado));
+                    bien = true;
                 }
-                catch (Exception) { l = null; } // se queda la lista anterior y se reintenta al abrir
-                Dispatcher.BeginInvoke(new Action(() =>
-                {
-                    cargando = false;
-                    if (l == null) return;
-                    cargadas = DateTime.Now;
-                    bool igual = l.Count == apps.Count && l.Zip(apps, (a, b) => a.Id == b.Id && a.Nombre == b.Nombre && a.Icono == b.Icono).All(x => x);
-                    if (igual && l != apps) return;
-                    apps = l;
-                    if (abierto) Pintar();
-                }));
-            }) { IsBackground = true };
+                catch (Exception) { } // se queda la lista anterior y se reintenta al abrir
+                Dispatcher.BeginInvoke(new Action(() => { cargando = false; if (bien) cargadas = DateTime.Now; }));
+            }) { IsBackground = true, Name = "Aplicaciones" };
             t.SetApartmentState(ApartmentState.STA);
             t.Start();
         }
 
-        /// El dibujo grande llevado una sola vez al doble del tamaño en que se ve: nítido, también al crecer.
-        static BitmapSource Achicar(BitmapSource i, int lado)
+        void Poner(List<App> l)
         {
-            if (i == null) return null;
-            double e = Math.Min((double)lado / i.PixelWidth, (double)lado / i.PixelHeight), w = i.PixelWidth * e, hh = i.PixelHeight * e;
-            var v = new DrawingVisual();
-            RenderOptions.SetBitmapScalingMode(v, BitmapScalingMode.HighQuality);
-            using (var d = v.RenderOpen()) d.DrawImage(i, new Rect((lado - w) / 2, (lado - hh) / 2, w, hh));
-            var r = new RenderTargetBitmap(lado, lado, 96, 96, PixelFormats.Pbgra32);
-            r.Render(v);
-            r.Freeze();
-            return r;
+            bool igual = l.Count == apps.Count && l.Zip(apps, (a, b) => a.Id == b.Id && a.Nombre == b.Nombre && a.Icono == b.Icono).All(x => x);
+            apps = l;
+            if (!igual && abierto) Pintar();
+        }
+
+        static List<App> Vestidas(List<Catalogo.Ficha> fichas, List<App> previas, Dictionary<string, string> propias, int lado)
+        {
+            var antes = previas.GroupBy(x => x.Id + "|" + x.Nombre).ToDictionary(x => x.Key, x => x.First());
+            var l = new List<App>();
+            foreach (var f in fichas)
+            {
+                var x = new App { Nombre = f.Nombre, Clave = Plano(f.Nombre), Id = f.Id, Extra = EsExtra(f.Nombre, f.Id), Lado = lado, Huella = Huella(f.Png) };
+                propias.TryGetValue(x.Id, out x.Imagen);
+                App v;
+                if (antes.TryGetValue(x.Id + "|" + x.Nombre, out v) && v.Icono != null && v.Lado == lado && v.Imagen == x.Imagen && v.Huella == x.Huella) x.Icono = v.Icono;
+                else x.Icono = Catalogo.Achicar(DeArchivo(x.Imagen), lado) ?? DePng(f.Png);
+                l.Add(x);
+            }
+            return l;
+        }
+
+        static int Huella(byte[] b) { unchecked { int h = (int)2166136261; foreach (byte x in b) h = (h ^ x) * 16777619; return h; } }
+
+        static BitmapSource DePng(byte[] b)
+        {
+            if (b.Length == 0) return null;
+            using (var m = new System.IO.MemoryStream(b))
+            {
+                var i = BitmapDecoder.Create(m, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
+                // Sin guardar el PNG ni sus datos: solo los puntos.
+                var c = new FormatConvertedBitmap(i, PixelFormats.Pbgra32, null, 0);
+                int paso = c.PixelWidth * 4;
+                var px = new byte[paso * c.PixelHeight];
+                c.CopyPixels(px, paso, 0);
+                var r = BitmapSource.Create(c.PixelWidth, c.PixelHeight, 96, 96, PixelFormats.Pbgra32, null, px, paso);
+                r.Freeze();
+                return r;
+            }
         }
 
         static BitmapSource DeArchivo(string f)

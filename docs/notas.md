@@ -1,11 +1,13 @@
 ## Novedades
 
-- **Modo informático:** un botón nuevo en el panel del Explorador muestra los datos de tu equipo, lo que más memoria usa y accesos a las herramientas de Windows. También prueba tu conexión y vacía el DNS.
-- **Archivos grandes:** busca lo que más pesa en una carpeta, en tu usuario o en todo el disco. Solo los muestra, no borra nada.
-- **Abrir en VS Code:** un atajo para abrir la carpeta en la que estás. Aparece si lo tienes instalado.
-- **Espacio en los discos:** cuánto queda libre en cada uno, también en los USB. Al pulsarlo, lo abre.
+Esta versión es la misma por fuera y más liviana por dentro.
 
-Se usa con el *Panel con carpetas y widgets*, en **Explorador**.
+- **Menos memoria:** en las pruebas usa cerca de un 40 % menos. Los iconos del Inicio los prepara un proceso aparte que se cierra al terminar.
+- **Inicio listo al tiro:** los iconos quedan guardados y aparecen apenas parte el programa, sin esperar unos segundos.
+- **Widgets que descansan:** el de música y el de la letra dejan de moverse cuando una ventana los tapa por completo.
+- **Programa más chico:** HKTDesk.exe pesa un 30 % menos.
+- **Efecto genio:** devuelve la memoria que usó a los pocos segundos.
+- **Archivos grandes:** ahora también revisa las carpetas con rutas muy largas, que antes se saltaba.
 
 ## Instalar
 
